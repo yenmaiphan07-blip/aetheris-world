@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>汐光浮界 · Aetheris — 持续演化的活体微缩世界</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="world-canvas"></canvas>
+
+  <div class="hud-layer" id="hud-layer">
+    <!-- 顶部状态与控制栏 -->
+    <div class="top-bar">
+      <div class="hud-panel glass">
+        <div class="brand-block">
+          <div class="brand-orb"></div>
+          <div>
+            <div class="brand-title" id="world-title">汐光浮界 · Aetheris</div>
+            <div class="brand-meta">
+              <span class="era-badge" id="era-badge">v1.0.0 · 第 0 纪元</span>
+              <span id="era-name-text">创世纪 · 浮屿初生</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="celestial-status">
+          <span class="stat-pill"><strong id="stat-day">第 1 昼夜 · 琥珀晨曦</strong></span>
+          <span class="stat-pill"><i class="dot flora"></i>光孢 <strong id="stat-flora">0</strong></span>
+          <span class="stat-pill"><i class="dot wisp"></i>汐灵 <strong id="stat-wisp">0</strong></span>
+          <span class="stat-pill"><i class="dot shard"></i>晶翼 <strong id="stat-shard">0</strong></span>
+          <span class="stat-pill"><i class="dot kin"></i>微民 <strong id="stat-kin">0</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-panel glass controls-group">
+        <button class="btn" data-speed="0">⏸ 暂停</button>
+        <button class="btn active" data-speed="1">1x</button>
+        <button class="btn" data-speed="2">2x</button>
+        <button class="btn" data-speed="4">4x</button>
+        <button class="btn" id="btn-audio">🔇 灵籁静音</button>
+        <button class="btn" id="btn-evolutions">📜 演化史</button>
+        <button class="btn" id="btn-reseed" title="生成新的浮空群岛地貌">🎲 重塑群岛</button>
+        <button class="btn active" id="btn-toggle-panel">📊 仪表盘</button>
+        <button class="btn" id="btn-zen">✨ 观景</button>
+      </div>
+    </div>
+
+    <!-- 右侧生态与编年史面板 -->
+    <div class="middle-area">
+      <aside class="side-panel glass" id="side-panel">
+        <div>
+          <div class="section-title">
+            <span>生态脉搏</span>
+            <span style="font-size:10.5px;color:var(--text-muted)">实时种群曲线</span>
+          </div>
+          <div class="sparkline-box">
+            <canvas id="sparkline-canvas" width="260" height="76"></canvas>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">
+            <span>生灵检视</span>
+            <span style="font-size:10.5px;color:var(--text-muted)">点选任意生灵或城邦</span>
+          </div>
+          <div class="inspector-card" id="inspector-content">
+            <div style="color:var(--text-muted)">点击世界中的汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-title">
+            <span>世界编年史</span>
+            <span style="font-size:10.5px;color:var(--text-muted)">涌现事件</span>
+          </div>
+          <div class="chronicle-list" id="chronicle-list"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 底部创世神之手工具栏 -->
+    <div class="bottom-row">
+      <div class="bottom-dock glass">
+        <button class="tool-btn active" data-tool="inspect">👁️ 观察检视</button>
+        <div class="dock-divider"></div>
+        <button class="tool-btn" data-tool="seed">🌱 播撒光孢</button>
+        <button class="tool-btn" data-tool="wisp">🪼 唤生汐灵</button>
+        <button class="tool-btn" data-tool="shardwing">🦅 唤生晶翼</button>
+        <div class="dock-divider"></div>
+        <button class="tool-btn" data-tool="rain">🌧️ 唤降灵雨</button>
+        <button class="tool-btn" data-tool="pulse">✨ 星潮脉动</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 退出纯净观景悬浮按钮 -->
+  <button class="btn glass btn-zen-float" id="btn-exit-zen">👁️ 显示界面</button>
+
+  <!-- 世界演化编年史弹窗 -->
+  <div class="modal-backdrop" id="evo-modal">
+    <div class="modal-card glass">
+      <div class="modal-header">
+        <h2>✦ 《汐光浮界 · Aetheris》世界法则与演化纪元</h2>
+        <button class="btn" id="btn-close-modal">✕ 关闭</button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <div class="section-title"><span>当前生效的创世法则</span></div>
+          <div class="law-chip-list" id="law-list"></div>
+        </div>
+        <div>
+          <div class="section-title"><span>每五小时演化记录</span></div>
+          <div class="evo-timeline" id="evo-timeline"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/world-config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
