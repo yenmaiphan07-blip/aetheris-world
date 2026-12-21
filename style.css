@@ -40,14 +40,18 @@ html, body {
   width: 100vw;
   height: 100vh;
   display: block;
-  cursor: crosshair;
+  cursor: grab;
+}
+
+#world-canvas:active {
+  cursor: grabbing;
 }
 
 .hud-layer {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  display: flex;
+  display: flex; 
   flex-direction: column;
   justify-content: space-between;
   padding: 16px 20px;
@@ -178,6 +182,7 @@ html, body {
 .dot.wisp { background: var(--accent-cyan); box-shadow: 0 0 8px var(--accent-cyan); }
 .dot.shard { background: var(--accent-rose); box-shadow: 0 0 8px var(--accent-rose); }
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
+.dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 
 .controls-group {
   display: flex;
