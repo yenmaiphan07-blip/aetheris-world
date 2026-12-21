@@ -10,7 +10,27 @@ import vm from "node:vm";
 const ROOT = process.cwd();
 const API_KEY = process.env.GEMINI_API_KEY || "";
 const PREFERRED_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3-flash"];
+const FALLBACK_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.5-pro", "gemini-3-flash"];
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function discoverAvailableModels() {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(API_KEY)}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const models = (data.models || [])
+      .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m) => String(m.name || "").replace(/^models\//, ""))
+      .filter((id) => /^gemini-/i.test(id) && !/embedding|tts|image|audio|live|vision|robotics|computer-use|deep-research/i.test(id));
+    models.sort().reverse();
+    return models;
+  } catch {
+    return [];
+  }
+}
 
 const ALLOWED_MUTABLE_FILES = new Set([
   "index.html",
@@ -129,18 +149,6 @@ function validateWorld() {
   };
 }
 
-async function discoverLatestFlashModel() {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(API_KEY)}`);
-  if (!res.ok) return null;
-  const data = await res.json();
-  const models = (data.models || [])
-    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
-    .map((m) => String(m.name || "").replace(/^models\//, ""))
-    .filter((id) => /gemini-.*flash/i.test(id) && !/embedding|tts|image|audio|live|thinking/i.test(id));
-  models.sort().reverse();
-  return models[0] || null;
-}
-
 async function callGeminiWithModel(modelId, promptText) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(API_KEY)}`;
 
@@ -199,32 +207,32 @@ async function callGeminiWithModel(modelId, promptText) {
 }
 
 async function callGemini(promptText) {
+  const discovered = await discoverAvailableModels();
   const tried = new Set();
-  const queue = [PREFERRED_MODEL, ...FALLBACK_MODELS];
+  const queue = [PREFERRED_MODEL, ...FALLBACK_MODELS, ...discovered];
   let lastErr = null;
+  let attempts = 0;
 
   for (const m of queue) {
     if (!m || tried.has(m)) continue;
+    if (attempts >= 8) break;
     tried.add(m);
+    attempts++;
     try {
       console.log(`[Aetheris Evolution] 正在调用模型: ${m}`);
       return await callGeminiWithModel(m, promptText);
     } catch (err) {
       lastErr = err;
-      if (err.status === 404) {
-        console.warn(`模型 ${m} 返回 404，自动尝试下一个候选模型...`);
+      if (err.status === 404 || err.status === 503 || err.status === 429) {
+        console.warn(`模型 ${m} 暂不可用 (${err.status})，自动切换下一个可用模型...`);
+        if (err.status === 503 || err.status === 429) await sleep(2500);
         continue;
       }
       throw err;
     }
   }
 
-  const discovered = await discoverLatestFlashModel();
-  if (discovered && !tried.has(discovered)) {
-    console.log(`[Aetheris Evolution] 自动发现可用模型: ${discovered}`);
-    return await callGeminiWithModel(discovered, promptText);
-  }
-  throw lastErr || new Error("未找到可用的 Gemini 模型");
+  throw lastErr || new Error("当前所有候选 Gemini 模型均暂不可用");
 }
 
 function buildEvolutionPrompt(state, prevError = "") {
