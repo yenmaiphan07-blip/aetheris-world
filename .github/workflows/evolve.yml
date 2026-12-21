@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: '可选：覆盖本次演化使用的 Gemini 模型（留空默认 gemini-2.5-flash）'
+        description: '可选：覆盖本次演化使用的 Gemini 模型（留空默认 gemini-3.5-flash-lite）'
         required: false
         default: ''
 
@@ -36,7 +36,7 @@ jobs:
         id: run_evolve
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ github.event.inputs.model || vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+          GEMINI_MODEL: ${{ github.event.inputs.model || vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
         run: node scripts/evolve.mjs
 
       - name: 提交并推送新纪元至 GitHub（自动刷新 GitHub Pages）
