@@ -1,0 +1,52 @@
+name: 《汐光浮界》每五小时云端自动演化
+
+on:
+  schedule:
+    # 每隔 5 小时自动触发一次演化（00:00, 05:00, 10:00, 15:00, 20:00 UTC）
+    - cron: '0 */5 * * *'
+  workflow_dispatch:
+    inputs:
+      model:
+        description: '可选：覆盖本次演化使用的 Gemini 模型（留空默认 gemini-2.5-flash）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aetheris-world-evolution
+  cancel-in-progress: false
+
+jobs:
+  evolve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取最新世界代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 配置 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 执行新一轮世界演化与自动校验
+        id: run_evolve
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ github.event.inputs.model || vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+        run: node scripts/evolve.mjs
+
+      - name: 提交并推送新纪元至 GitHub（自动刷新 GitHub Pages）
+        run: |
+          git config user.name "Aetheris Creator Bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "本次无文件变更，跳过提交。"
+          else
+            git commit -m "feat(era-${{ steps.run_evolve.outputs.era }}): 第 ${{ steps.run_evolve.outputs.era }} 纪元 · ${{ steps.run_evolve.outputs.title }} (v${{ steps.run_evolve.outputs.version }})"
+            git push
+          fi
