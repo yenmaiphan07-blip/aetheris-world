@@ -212,8 +212,9 @@ class AetherisWorld {
   }
 
   spawnWhale() {
-    const w = { id: this.entityIdCounter++, type: "whale", name: "沧溟鲸灵", x: this.width * 0.5, y: this.height * 0.7, vx: 5, vy: 0, energy: 1000, maxEnergy: 1000, angle: 0, phase: 0, whisper: this.rng.pick(WHISPERS.whale) };
+    const w = { id: this.entityIdCounter++, type: "whale", name: "沧溟鲸灵", x: this.width * 0.5, y: this.height * 0.7, vx: 5, vy: 0, energy: 1000, maxEnergy: 1000, age: 0, angle: 0, phase: 0, state: "深海巡游", whisper: this.rng.pick(WHISPERS.whale) };
     this.whales.push(w);
+    return w;
   }
 
   foundSettlement(x, y) {
@@ -256,6 +257,7 @@ class AetherisWorld {
 
   getDaylight() { const raw = Math.sin((this.timeOfDay - 0.25) * Math.PI * 2); return Math.max(0, Math.min(1, raw * 0.5 + 0.5)); }
   getAuroraStrength() { const night = 1 - this.getDaylight(); return Math.max(0, (night - 0.42) / 0.58); }
+  getRainIntensity() { return Math.min(1, this.rainZones.length * 0.45); }
   getPhaseName() {
     const t = this.timeOfDay;
     if (t >= 0.18 && t < 0.32) return "琥珀晨曦"; if (t >= 0.32 && t < 0.68) return "金阳正午";
@@ -266,17 +268,22 @@ class AetherisWorld {
 
   findEntityAt(x, y, maxDist = 36) {
     let best = null, bestDist = maxDist;
-    const scan = (arr) => { for (const e of arr) { const d = Math.hypot(e.x - x, e.y - y); if (d < bestDist) { bestDist = d; best = e; } } };
-    scan(this.whales); scan(this.settlements); scan(this.kin); scan(this.shardwings); scan(this.wisps);
+    const scan = (arr, bonus = 0) => {
+      for (const e of arr) {
+        const d = Math.hypot(e.x - x, e.y - y) - bonus;
+        if (d < bestDist) { bestDist = d; best = e; }
+      }
+    };
+    scan(this.whales, 28); scan(this.settlements, 10); scan(this.kin); scan(this.shardwings); scan(this.wisps);
     return best;
   }
 
   step(rawDt) {
     if (this.paused) return;
     const dt = Math.min(0.05, rawDt) * this.timeScale; this.elapsed += dt;
-    const prevTime = this.timeOfDay; this.timeOfDay += dt / 92;
+    this.timeOfDay += dt / 92;
     if (this.timeOfDay >= 1) { this.timeOfDay -= 1; this.dayCount += 1; }
-    
+
     this.seasonProgress += dt / 300; // 每300秒一个季节
     if (this.seasonProgress >= 1) { this.seasonProgress = 0; this.season = (this.season + 1) % 4; this.addChronicle(`群岛进入「${this.getSeasonName()}」，法则气息悄然改变。`, true); }
 
@@ -285,11 +292,22 @@ class AetherisWorld {
 
     // 更新巨兽
     for (const w of this.whales) {
-      w.angle += dt * 0.05; 
-      w.x += Math.cos(w.angle) * 15 * dt;
-      w.y += Math.sin(w.angle * 0.5) * 8 * dt;
+      w.age = (w.age || 0) + dt;
+      w.phase += dt;
+      w.angle += dt * 0.08;
+      let vx = Math.cos(w.angle) * 16;
+      let vy = Math.sin(w.angle * 0.6) * 9;
+      if (w.x < 90) vx += 14;
+      else if (w.x > this.width - 90) vx -= 14;
+      if (w.y < 90) vy += 14;
+      else if (w.y > this.height - 90) vy -= 14;
+      w.vx = vx;
+      w.vy = vy;
+      w.x = Math.max(40, Math.min(this.width - 40, w.x + vx * dt));
+      w.y = Math.max(40, Math.min(this.height - 40, w.y + vy * dt));
+      w.state = "滋养群岛";
       // 巨兽滋养周围
-      for (const f of this.flora) { if (Math.hypot(f.x - w.x, f.y - w.y) < 150) f.energy = Math.min(f.maxEnergy, f.energy + 15 * dt); }
+      for (const f of this.flora) { if (Math.hypot(f.x - w.x, f.y - w.y) < 160) f.energy = Math.min(f.maxEnergy, f.energy + 15 * dt); }
     }
 
     // 更新降雨区与粒子
@@ -317,10 +335,13 @@ class AetherisWorld {
   }
 
   updateFlora(dt, daylight) {
-    const seasonBuff = this.season === 0 ? 1.5 : (this.season === 2 ? 0.6 : 1.0);
+    const seasonBuff = this.season === 0 ? 1.5 : (this.season === 1 ? 1.2 : (this.season === 2 ? 0.6 : 0.8));
     for (let i = this.flora.length - 1; i >= 0; i--) {
-      const f = this.flora[i]; f.age += dt; 
-      const rainBoost = (Math.hypot(f.x - this.width*0.5, f.y - this.height*0.5) < 300 && this.rainZones.length > 0) ? 14 : 0;
+      const f = this.flora[i]; f.age += dt;
+      let rainBoost = 0;
+      for (const z of this.rainZones) {
+        if (Math.hypot(f.x - z.x, f.y - z.y) < z.radius) { rainBoost = 16; break; }
+      }
       f.energy = Math.min(f.maxEnergy, f.energy + (2.4 + daylight * 4.5 + rainBoost) * dt * seasonBuff);
       if (f.energy > 86 && this.flora.length < 220 && Math.random() < dt * 0.05) {
         const a = Math.random() * Math.PI * 2, r = this.rng.range(14, 34);
@@ -333,36 +354,54 @@ class AetherisWorld {
   updateWisps(dt) {
     for (let i = this.wisps.length - 1; i >= 0; i--) {
       const w = this.wisps[i]; w.age += dt; w.energy -= 2.0 * dt;
-      let ax = 0, ay = 0; w.state = "随潮漂游";
+      let ax = Math.cos(this.elapsed * 0.7 + w.phase) * 10, ay = Math.sin(this.elapsed * 0.8 + w.phase) * 10;
+      w.state = "随潮漂游";
       let nearestFlora = null, floraDist = 175;
       for (const f of this.flora) { const d = Math.hypot(f.x - w.x, f.y - w.y); if (d < floraDist) { floraDist = d; nearestFlora = f; } }
       if (nearestFlora) {
         const d = Math.max(1, floraDist); ax += ((nearestFlora.x - w.x) / d) * 58; ay += ((nearestFlora.y - w.y) / d) * 58; w.state = "采撷光孢";
         if (d < 14) { const bite = Math.min(nearestFlora.energy, 38 * dt); nearestFlora.energy -= bite; w.energy = Math.min(w.maxEnergy, w.energy + bite * 1.35); }
       }
+      if (w.x < 40) ax += 45; else if (w.x > this.width - 40) ax -= 45;
+      if (w.y < 40) ay += 45; else if (w.y > this.height - 40) ay -= 45;
       w.vx = (w.vx + ax * dt) * 0.98; w.vy = (w.vy + ay * dt) * 0.98;
-      w.x += w.vx * dt; w.y += w.vy * dt;
+      w.x = Math.max(10, Math.min(this.width - 10, w.x + w.vx * dt));
+      w.y = Math.max(10, Math.min(this.height - 10, w.y + w.vy * dt));
       w.trail.push({ x: w.x, y: w.y }); if (w.trail.length > 8) w.trail.shift();
       if (w.energy > 134 && this.wisps.length < 72) { w.energy -= 56; this.spawnWisp(w.x, w.y); }
-      if (w.energy <= 0 || w.age > 260) this.wisps.splice(i, 1);
+      if (w.energy <= 0 || w.age > 260) {
+        if (this.selectedEntity === w) this.selectedEntity = null;
+        this.wisps.splice(i, 1);
+      }
     }
   }
 
   updateShardwings(dt) {
     for (let i = this.shardwings.length - 1; i >= 0; i--) {
       const s = this.shardwings[i]; s.age += dt; s.energy -= 3.1 * dt;
+      s.state = "高空巡弋";
       let ax = Math.cos(this.elapsed * 0.55 + s.phase) * 28, ay = Math.sin(this.elapsed * 0.65 + s.phase) * 28;
       if (s.energy < 145) {
         let prey = null, preyDist = 230;
         for (const w of this.wisps) { const d = Math.hypot(w.x - s.x, w.y - s.y); if (d < preyDist) { preyDist = d; prey = w; } }
-        if (prey) { 
+        if (prey) {
           const d = Math.max(1, preyDist); ax += ((prey.x - s.x) / d) * 125; ay += ((prey.y - s.y) / d) * 125; s.state = "俯冲狩猎";
-          if (d < 13) { this.wisps.splice(this.wisps.indexOf(prey), 1); s.energy = Math.min(s.maxEnergy, s.energy + 62); }
+          if (d < 13) {
+            if (this.selectedEntity === prey) this.selectedEntity = null;
+            this.wisps.splice(this.wisps.indexOf(prey), 1);
+            s.energy = Math.min(s.maxEnergy, s.energy + 62);
+          }
         }
       }
+      if (s.x < 45) ax += 60; else if (s.x > this.width - 45) ax -= 60;
+      if (s.y < 45) ay += 60; else if (s.y > this.height - 45) ay -= 60;
       s.vx = (s.vx + ax * dt) * 0.985; s.vy = (s.vy + ay * dt) * 0.985;
-      s.x += s.vx * dt; s.y += s.vy * dt;
-      if (s.energy <= 0 || s.age > 320) this.shardwings.splice(i, 1);
+      s.x = Math.max(12, Math.min(this.width - 12, s.x + s.vx * dt));
+      s.y = Math.max(12, Math.min(this.height - 12, s.y + s.vy * dt));
+      if (s.energy <= 0 || s.age > 320) {
+        if (this.selectedEntity === s) this.selectedEntity = null;
+        this.shardwings.splice(i, 1);
+      }
     }
   }
 
@@ -377,12 +416,15 @@ class AetherisWorld {
     for (const k of this.kin) {
       k.age += dt; const home = this.settlements.find(s => s.id === k.homeId) || this.settlements[0]; if (!home) continue;
       let tx = home.x, ty = home.y;
-      if (k.carrying >= 18) {
+      if (this.season === 3 && k.carrying < 6) {
+        k.state = "晶塔祈祷";
+      } else if (k.carrying >= 18) {
         k.state = "归还光晶"; const d = Math.hypot(home.x - k.x, home.y - k.y); if (d < 16) { home.lightStored += k.carrying; k.carrying = 0; k.energy = Math.min(k.maxEnergy, k.energy + 18); }
       } else {
         let bestFlora = null, bestDist = 145;
         for (const f of this.flora) { const d = Math.hypot(f.x - k.x, f.y - k.y); if (d < bestDist) { bestDist = d; bestFlora = f; } }
-        if (bestFlora) { tx = bestFlora.x; ty = bestFlora.y; k.state = "采集"; if (bestDist < 13) { const take = Math.min(16 * dt, bestFlora.energy - 8); if (take > 0) { bestFlora.energy -= take; k.carrying += take; } } }
+        if (bestFlora) { tx = bestFlora.x; ty = bestFlora.y; k.state = "采集光晶"; if (bestDist < 13) { const take = Math.min(16 * dt, bestFlora.energy - 8); if (take > 0) { bestFlora.energy -= take; k.carrying += take; } } }
+        else { k.state = "巡守聚落"; }
       }
       const dx = tx - k.x, dy = ty - k.y, dist = Math.hypot(dx, dy);
       if (dist > 2) { k.x += (dx / dist) * 24 * dt; k.y += (dy / dist) * 24 * dt; }
