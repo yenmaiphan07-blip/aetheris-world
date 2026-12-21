@@ -94,6 +94,33 @@ class AetherAudio {
   playSeedPluck() {
     this.playNote(739.99, 0.06, 0.45);
   }
+
+  playRelicPulse() {
+    this.playNote(587.33, 0.06, 0.9);
+    this.playNote(880.0, 0.04, 1.1);
+  }
+
+  playRelicAwakenChord() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [293.66, 440.0, 587.33, 739.99, 880.0];
+    notes.forEach((freq, i) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled) return;
+        this.playNote(freq, 0.11 - i * 0.012, 3.0);
+      }, i * 110);
+    });
+  }
+
+  playGrandResonanceChord() {
+    if (!this.ctx || !this.enabled) return;
+    const chord = [146.83, 293.66, 369.99, 440.0, 587.33, 739.99, 1174.66];
+    chord.forEach((freq, i) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled) return;
+        this.playNote(freq, 0.1 - i * 0.008, 4.4);
+      }, i * 95);
+    });
+  }
 }
 
 window.AetherAudio = AetherAudio;

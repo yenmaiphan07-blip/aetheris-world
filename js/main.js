@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星碑初醒 · 穹光脉络）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星碑初醒 · 穹光脉络",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -40,7 +40,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星碑初醒 · 穹光脉络");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -326,7 +326,38 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古星辰遗迹、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      return;
+    }
+
+    const biome = world.sampleBiome(ent.x, ent.y);
+
+    if (ent.type === "relic") {
+      const pct = Math.max(0, Math.min(100, ent.charge || 0));
+      const awakeCount = world.getAwakenedRelicCount ? world.getAwakenedRelicCount() : 0;
+      const linkCount = ent.awakened ? Math.max(0, awakeCount - 1) : 0;
+      const tagClass = ent.awakened ? "inspector-tag relic-awake" : "inspector-tag relic-dormant";
+      const tagText = ent.awakened ? `已觉醒 · ${ent.title}` : `沉睡中 · ${ent.title}`;
+      const statusLine = ent.awakened
+        ? `地貌：${biome} · 星脉连接 ${linkCount} 座遗迹`
+        : `状态：${ent.state || "沉睡待醒"} · 地貌：${biome}（可用星潮脉动唤醒）`;
+      const barLabel = ent.awakened ? "星脉共鸣充能：已满盈" : `唤醒充能：${Math.floor(pct)} / 100`;
+
+      box.innerHTML = `
+        <div class="inspector-header">
+          <span class="inspector-name">${ent.awakened ? "✦ " : "◇ "}${ent.name}</span>
+          <span class="${tagClass}">${tagText}</span>
+        </div>
+        <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
+          <span>${barLabel}</span>
+          <span>${Math.floor(pct)}%</span>
+        </div>
+        <div class="energy-bar-track">
+          <div class="energy-bar-fill relic" style="width:${pct.toFixed(1)}%"></div>
+        </div>
+        <div class="whisper relic-poem">${ent.awakened ? `「${ent.poem}」` : `“${ent.whisper || "……"}”`}</div>
+      `;
       return;
     }
 
@@ -348,7 +379,6 @@
         ? `光晶储备：${Math.floor(ent.lightStored)}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
-    const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
@@ -410,6 +440,7 @@
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    setText("stat-relic", `${world.getAwakenedRelicCount()}/${world.relics.length}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -435,6 +466,16 @@
     }
   }
 
+  function flushAudioEvents() {
+    if (!world.drainAudioEvents) return;
+    const events = world.drainAudioEvents();
+    for (const ev of events) {
+      if (ev === "relicAwaken") audio.playRelicAwakenChord();
+      else if (ev === "grandResonance") audio.playGrandResonanceChord();
+      else if (ev === "relicPulse") audio.playRelicPulse();
+    }
+  }
+
   // 主循环
   let lastTime = performance.now();
   function loop(now) {
@@ -442,6 +483,7 @@
     lastTime = now;
 
     world.step(dt);
+    flushAudioEvents();
     renderer.render();
     audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
 
