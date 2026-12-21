@@ -24,8 +24,14 @@ async function discoverAvailableModels() {
     const models = (data.models || [])
       .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
       .map((m) => String(m.name || "").replace(/^models\//, ""))
-      .filter((id) => /^gemini-/i.test(id) && !/embedding|tts|image|audio|live|vision|robotics|computer-use|deep-research/i.test(id));
-    models.sort().reverse();
+      .filter(
+        (id) =>
+          /^gemini-\d/i.test(id) &&
+          /(flash|pro)/i.test(id) &&
+          !/embedding|tts|image|audio|live|vision|robotics|computer-use|deep-research|transcribe|aqa/i.test(id)
+      );
+    models.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    console.log(`[Aetheris Evolution] API 发现可用对话模型 (${models.length}): ${models.join(", ")}`);
     return models;
   } catch {
     return [];
@@ -215,7 +221,7 @@ async function callGemini(promptText) {
 
   for (const m of queue) {
     if (!m || tried.has(m)) continue;
-    if (attempts >= 8) break;
+    if (attempts >= 12) break;
     tried.add(m);
     attempts++;
     try {
@@ -223,9 +229,10 @@ async function callGemini(promptText) {
       return await callGeminiWithModel(m, promptText);
     } catch (err) {
       lastErr = err;
-      if (err.status === 404 || err.status === 503 || err.status === 429) {
+      const isSkip400 = err.status === 400 && /JSON mode|not enabled|not supported/i.test(err.message || "");
+      if (err.status === 404 || err.status === 503 || err.status === 429 || isSkip400) {
         console.warn(`模型 ${m} 暂不可用 (${err.status})，自动切换下一个可用模型...`);
-        if (err.status === 503 || err.status === 429) await sleep(2500);
+        if (err.status === 503 || err.status === 429) await sleep(3000);
         continue;
       }
       throw err;
