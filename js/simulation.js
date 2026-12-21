@@ -64,8 +64,42 @@ const WHISPERS = {
   shardwing: ["高空的风流清晰地映出下方游弋的微光。", "双翼划过极光时，水晶会发出低鸣。", "巡视群岛是掠影一族古老的本能。", "今日的猎场比昨日更加丰饶。"],
   kin: ["我们在高处筑起灯塔，这样双星就能看见我们。", "把今日的潮汐刻进光晶石碑里吧。", "听说海那边的岛屿也亮起了温暖的火光。", "每当极光垂落，长老便会讲述创世之夜的故事。"],
   settlement: ["穹顶晶塔正柔和地汇聚着潮汐灵能。", "广场上的光晶炉火昼夜不息，照亮归途。", "微民们正在观测青冥月的轨道偏角。"],
-  whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。"]
+  whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。"],
+  obelisk: ["沉睡的符文等待星潮与微民的唤醒。", "石碑内部似乎回响着遥远的潮声。"]
 };
+
+const OBELISK_DEFS = [
+  {
+    name: "初光碑",
+    rune: "✦",
+    slumberWhisper: "石缝间残留着微弱的琥珀光辉，似在等待某声呼唤。",
+    verse: "双星未分之时，群岛曾是一枚悬浮于虚空的琥珀。"
+  },
+  {
+    name: "潮汐碑",
+    rune: "◈",
+    slumberWhisper: "碑身刻着环状波纹，靠近时能听见深海鲸歌的余韵。",
+    verse: "潮汐记住每一盏升空的灯，也记住每一声穿越灵海的鲸鸣。"
+  },
+  {
+    name: "穹顶碑",
+    rune: "✧",
+    slumberWhisper: "古老星图已黯淡半数，只差一缕星潮脉动便可重燃。",
+    verse: "当五碑同辉，极光将为微民织就跨越群岛的星路。"
+  },
+  {
+    name: "灰烬碑",
+    rune: "⬡",
+    slumberWhisper: "冷冽的玄武岩表面凝结着晶霜，脉动隐约起伏。",
+    verse: "光孢眠于灰烬之下，静候第一缕星潮与温柔灵雨。"
+  },
+  {
+    name: "星澜碑",
+    rune: "☽",
+    slumberWhisper: "半月形刻痕面向青冥月升起之处，微光若隐若现。",
+    verse: "青冥月折转之际，远古之名在晶塔深处轻声回响。"
+  }
+];
 
 class AetherisWorld {
   constructor(width, height, seed = 20261221) {
@@ -90,18 +124,23 @@ class AetherisWorld {
 
     this.flora = []; this.wisps = []; this.shardwings = [];
     this.kin = []; this.settlements = []; this.whales = [];
+    this.obelisks = [];
     this.rainZones = []; this.raindrops = []; this.pulses = [];
     this.lanterns = []; this.stars = []; this.clouds = [];
     this.chronicles = []; this.history = [];
-    this.historyTimer = 0; this.entityIdCounter = 1;
+    this.historyTimer = 0; this.lanternTimer = 0; this.entityIdCounter = 1;
     this.selectedEntity = null;
+    this.allObelisksAwakened = false;
+    this.pendingAudioEvents = [];
 
     this.generateStars();
     this.generateClouds();
     this.generateTerrain();
     this.seedInitialLife();
     this.spawnWhale();
+    this.seedObelisks();
     this.addChronicle("创世纪开启：双星「琥珀阳」与「青冥月」照亮浮空群岛。", true);
+    this.addChronicle(`第 2 纪元降临：${this.obelisks.length} 座沉睡的「星辰遗迹」在群岛间显现，静候星潮脉动与微民探访。`, true);
   }
 
   resize(width, height) {
@@ -110,6 +149,7 @@ class AetherisWorld {
     const scalePos = (arr) => { for (const item of arr) { item.x *= sx; item.y *= sy; } };
     scalePos(this.flora); scalePos(this.wisps); scalePos(this.shardwings); scalePos(this.kin);
     scalePos(this.settlements); scalePos(this.rainZones); scalePos(this.lanterns); scalePos(this.whales);
+    scalePos(this.obelisks);
     this.generateStars(); this.rebuildLandPoints();
   }
 
@@ -217,6 +257,159 @@ class AetherisWorld {
     return w;
   }
 
+  seedObelisks() {
+    this.obelisks = [];
+    this.allObelisksAwakened = false;
+    const scenic = [];
+    const fallback = [];
+    const mx = this.width * 0.12;
+    const my = this.height * 0.16;
+    for (let gy = 4; gy < this.gridH - 4; gy += 3) {
+      for (let gx = 4; gx < this.gridW - 4; gx += 3) {
+        const x = ((gx + 0.5) / this.gridW) * this.width;
+        const y = ((gy + 0.5) / this.gridH) * this.height;
+        if (x < mx || x > this.width - mx || y < my || y > this.height - my) continue;
+        const e = this.elevation[gy * this.gridW + gx];
+        if ((e >= 0.71) || (e >= 0.30 && e <= 0.42)) {
+          scenic.push({ x, y, e });
+        } else if (e >= 0.46 && e <= 0.70) {
+          fallback.push({ x, y, e });
+        }
+      }
+    }
+
+    const chosen = [];
+    const tryPick = (pool, minDist) => {
+      for (let attempt = 0; attempt < 220 && chosen.length < OBELISK_DEFS.length; attempt++) {
+        if (pool.length === 0) break;
+        const cand = this.rng.pick(pool);
+        let ok = true;
+        for (const p of chosen) {
+          if (Math.hypot(p.x - cand.x, p.y - cand.y) < minDist) { ok = false; break; }
+        }
+        if (ok) {
+          for (const st of this.settlements) {
+            if (Math.hypot(st.x - cand.x, st.y - cand.y) < 88) { ok = false; break; }
+          }
+        }
+        if (ok) chosen.push(cand);
+      }
+    };
+
+    const baseDist = Math.max(95, Math.min(this.width, this.height) * 0.21);
+    tryPick(scenic, baseDist);
+    tryPick(scenic, baseDist * 0.7);
+    tryPick(fallback, baseDist * 0.75);
+    while (chosen.length < OBELISK_DEFS.length) {
+      chosen.push({
+        x: this.rng.range(mx, this.width - mx),
+        y: this.rng.range(my, this.height - my)
+      });
+    }
+
+    for (let i = 0; i < OBELISK_DEFS.length; i++) {
+      const def = OBELISK_DEFS[i];
+      const pt = chosen[i];
+      this.obelisks.push({
+        id: this.entityIdCounter++,
+        type: "obelisk",
+        name: def.name,
+        rune: def.rune,
+        x: pt.x,
+        y: pt.y,
+        awakened: false,
+        progress: 0,
+        resonance: 0,
+        pulseTimer: 0,
+        phase: this.rng.range(0, Math.PI * 2),
+        energy: 0,
+        maxEnergy: 100,
+        age: 0,
+        state: "沉睡静默",
+        slumberWhisper: def.slumberWhisper,
+        verse: def.verse,
+        whisper: def.slumberWhisper
+      });
+    }
+  }
+
+  getAwakenedObeliskCount() {
+    let count = 0;
+    for (const ob of this.obelisks) {
+      if (ob.awakened) count++;
+    }
+    return count;
+  }
+
+  consumeAudioEvents() {
+    if (!this.pendingAudioEvents || this.pendingAudioEvents.length === 0) return [];
+    const out = this.pendingAudioEvents.slice();
+    this.pendingAudioEvents.length = 0;
+    return out;
+  }
+
+  spawnLantern(x, y, hue = 38) {
+    if (this.lanterns.length >= 64) return null;
+    const item = {
+      x: x + this.rng.range(-10, 10),
+      y: y + this.rng.range(-6, 6),
+      hue: hue + this.rng.range(-12, 12),
+      speed: this.rng.range(12, 24),
+      phase: this.rng.range(0, Math.PI * 2),
+      life: this.rng.range(6.5, 11.5),
+      maxLife: 11.5,
+      size: this.rng.range(2.2, 3.6)
+    };
+    item.maxLife = item.life;
+    this.lanterns.push(item);
+    return item;
+  }
+
+  awakenObelisk(ob, sourceLabel = "星潮脉动") {
+    if (!ob || ob.awakened) return false;
+    ob.awakened = true;
+    ob.progress = 100;
+    ob.energy = 100;
+    ob.resonance = Math.max(1, ob.resonance + 1);
+    ob.pulseTimer = 3.2;
+    ob.state = "星脉共鸣";
+    ob.whisper = ob.verse;
+
+    const total = this.getAwakenedObeliskCount();
+    this.pulses.push({ x: ob.x, y: ob.y, radius: 10, maxRadius: 260, alpha: 1 });
+    for (let i = 0; i < 8; i++) {
+      this.spawnLantern(ob.x, ob.y, 185 + (i % 2) * -142);
+    }
+    for (const f of this.flora) {
+      if (Math.hypot(f.x - ob.x, f.y - ob.y) < 220) {
+        f.energy = Math.min(f.maxEnergy, f.energy + 35);
+      }
+    }
+    for (const w of this.wisps) {
+      if (Math.hypot(w.x - ob.x, w.y - ob.y) < 220) {
+        w.energy = Math.min(w.maxEnergy, w.energy + 30);
+      }
+    }
+
+    this.addChronicle(`「${ob.rune} ${ob.name}」在${sourceLabel}下觉醒！诗篇显迹：“${ob.verse}”`, true);
+    if (this.pendingAudioEvents.length < 6) {
+      this.pendingAudioEvents.push({ type: "obelisk", resonance: total });
+    }
+
+    if (total === this.obelisks.length && !this.allObelisksAwakened) {
+      this.allObelisksAwakened = true;
+      this.addChronicle("五座星辰遗迹尽数同辉！永恒星脉化作极光穹顶庇佑整片浮空群岛。", true);
+      for (const st of this.settlements) {
+        for (let i = 0; i < 5; i++) this.spawnLantern(st.x, st.y, 40);
+      }
+      for (const o of this.obelisks) {
+        o.pulseTimer = 4.5;
+        this.pulses.push({ x: o.x, y: o.y, radius: 14, maxRadius: 280, alpha: 0.95 });
+      }
+    }
+    return true;
+  }
+
   foundSettlement(x, y) {
     if (this.settlements.length >= 8) return null;
     const prefix = this.rng.pick(SETTLEMENT_PREFIX);
@@ -246,7 +439,39 @@ class AetherisWorld {
         w.energy = Math.min(w.maxEnergy, w.energy + 22); w.vx += ((w.x - x) / d) * 38; w.vy += ((w.y - y) / d) * 38;
       }
     }
-    this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，灵能涟漪扩散四方。`);
+
+    let awakened = 0;
+    let resonated = 0;
+    for (const ob of this.obelisks) {
+      const d = Math.hypot(ob.x - x, ob.y - y);
+      if (d < 230) {
+        if (!ob.awakened) {
+          ob.progress = Math.min(100, ob.progress + (d < 150 ? 100 : 58));
+          ob.energy = ob.progress;
+          if (ob.progress >= 100) {
+            if (this.awakenObelisk(ob, "星潮脉动")) awakened++;
+          } else {
+            ob.pulseTimer = 1.6;
+            ob.state = "共鸣苏醒中";
+          }
+        } else {
+          ob.resonance += 1;
+          ob.pulseTimer = 2.6;
+          resonated++;
+          for (let i = 0; i < 4; i++) this.spawnLantern(ob.x, ob.y, 185);
+          for (const st of this.settlements) {
+            if (Math.hypot(st.x - ob.x, st.y - ob.y) < 280) st.lightStored += 10;
+          }
+        }
+      }
+    }
+
+    if (awakened === 0 && resonated > 0) {
+      this.addChronicle(`星辰遗迹回应星潮脉动，向周边聚落倾泻祝福光能。`);
+    } else if (awakened === 0) {
+      this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，灵能涟漪扩散四方。`);
+    }
+    return { awakened, resonated, totalAwakened: this.getAwakenedObeliskCount() };
   }
 
   addChronicle(text, highlight = false) {
@@ -256,7 +481,12 @@ class AetherisWorld {
   }
 
   getDaylight() { const raw = Math.sin((this.timeOfDay - 0.25) * Math.PI * 2); return Math.max(0, Math.min(1, raw * 0.5 + 0.5)); }
-  getAuroraStrength() { const night = 1 - this.getDaylight(); return Math.max(0, (night - 0.42) / 0.58); }
+  getAuroraStrength() {
+    const night = 1 - this.getDaylight();
+    const base = Math.max(0, (night - 0.36) / 0.64);
+    const obeliskBonus = this.allObelisksAwakened ? 0.36 : this.getAwakenedObeliskCount() * 0.055;
+    return Math.min(1, base + obeliskBonus);
+  }
   getRainIntensity() { return Math.min(1, this.rainZones.length * 0.45); }
   getPhaseName() {
     const t = this.timeOfDay;
@@ -274,7 +504,7 @@ class AetherisWorld {
         if (d < bestDist) { bestDist = d; best = e; }
       }
     };
-    scan(this.whales, 28); scan(this.settlements, 10); scan(this.kin); scan(this.shardwings); scan(this.wisps);
+    scan(this.whales, 28); scan(this.obelisks, 14); scan(this.settlements, 10); scan(this.kin); scan(this.shardwings); scan(this.wisps);
     return best;
   }
 
@@ -308,6 +538,46 @@ class AetherisWorld {
       w.state = "滋养群岛";
       // 巨兽滋养周围
       for (const f of this.flora) { if (Math.hypot(f.x - w.x, f.y - w.y) < 160) f.energy = Math.min(f.maxEnergy, f.energy + 15 * dt); }
+    }
+
+    // 更新远古星辰遗迹祝福与脉动
+    for (const ob of this.obelisks) {
+      ob.age += dt;
+      if (ob.pulseTimer > 0) ob.pulseTimer = Math.max(0, ob.pulseTimer - dt);
+      if (ob.awakened) {
+        ob.energy = 100;
+        for (const f of this.flora) {
+          if (Math.hypot(f.x - ob.x, f.y - ob.y) < 190) {
+            f.energy = Math.min(f.maxEnergy, f.energy + 3.6 * dt);
+          }
+        }
+        for (const w of this.wisps) {
+          if (Math.hypot(w.x - ob.x, w.y - ob.y) < 190) {
+            w.energy = Math.min(w.maxEnergy, w.energy + 1.8 * dt);
+          }
+        }
+        for (const st of this.settlements) {
+          if (Math.hypot(st.x - ob.x, st.y - ob.y) < 250) {
+            st.lightStored += 0.55 * dt;
+          }
+        }
+      }
+    }
+
+    // 灵夜与觉醒遗迹缓慢放飞浮光灯笼
+    this.lanternTimer += dt;
+    if (this.lanternTimer >= 2.2) {
+      this.lanternTimer = 0;
+      if (daylight < 0.42) {
+        for (const st of this.settlements) {
+          if (Math.random() < 0.45) this.spawnLantern(st.x, st.y, 40);
+        }
+      }
+      for (const ob of this.obelisks) {
+        if (ob.awakened && Math.random() < (this.allObelisksAwakened ? 0.35 : 0.2)) {
+          this.spawnLantern(ob.x, ob.y, 188);
+        }
+      }
     }
 
     // 更新降雨区与粒子
@@ -416,7 +686,30 @@ class AetherisWorld {
     for (const k of this.kin) {
       k.age += dt; const home = this.settlements.find(s => s.id === k.homeId) || this.settlements[0]; if (!home) continue;
       let tx = home.x, ty = home.y;
-      if (this.season === 3 && k.carrying < 6) {
+      const explorer = (this.season === 3 && k.id % 2 === 0) || (k.id % 3 === 0);
+      let targetObelisk = null;
+      if (explorer && k.carrying < 6) {
+        let bestObDist = this.season === 3 ? 420 : 250;
+        for (const ob of this.obelisks) {
+          if (ob.awakened) continue;
+          const d = Math.hypot(ob.x - k.x, ob.y - k.y);
+          if (d < bestObDist) { bestObDist = d; targetObelisk = ob; }
+        }
+      }
+
+      if (targetObelisk) {
+        tx = targetObelisk.x; ty = targetObelisk.y;
+        k.state = "探访遗迹";
+        const dOb = Math.hypot(targetObelisk.x - k.x, targetObelisk.y - k.y);
+        if (dOb < 22) {
+          targetObelisk.progress = Math.min(100, targetObelisk.progress + 12 * dt);
+          targetObelisk.energy = targetObelisk.progress;
+          targetObelisk.state = "微民唤醒中";
+          if (targetObelisk.progress >= 100) {
+            this.awakenObelisk(targetObelisk, `微民「${k.name}」探索`);
+          }
+        }
+      } else if (this.season === 3 && k.carrying < 6) {
         k.state = "晶塔祈祷";
       } else if (k.carrying >= 18) {
         k.state = "归还光晶"; const d = Math.hypot(home.x - k.x, home.y - k.y); if (d < 16) { home.lightStored += k.carrying; k.carrying = 0; k.energy = Math.min(k.maxEnergy, k.energy + 18); }

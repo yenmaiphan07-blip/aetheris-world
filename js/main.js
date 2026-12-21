@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星穹遗迹 · 极光觉醒）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星穹遗迹 · 极光觉醒",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -154,8 +154,12 @@
       }
       case "pulse": {
         if (continuous) return;
-        world.triggerTidePulse(pos.x, pos.y);
-        audio.playPulseChord();
+        const result = world.triggerTidePulse(pos.x, pos.y);
+        if (result && (result.awakened > 0 || result.resonated > 0)) {
+          audio.playObeliskChord(Math.max(1, result.totalAwakened));
+        } else {
+          audio.playPulseChord();
+        }
         break;
       }
     }
@@ -326,11 +330,12 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的星辰遗迹、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。以「星潮脉动」叩击方尖碑可唤醒古老诗篇。</div>`;
       return;
     }
 
     const typeLabels = {
+      obelisk: ent.awakened ? `已觉醒 · 共鸣 ${ent.resonance || 1}` : "沉睡遗迹",
       whale: "深海巨兽",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
@@ -341,22 +346,31 @@
     const pct =
       ent.type === "settlement"
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
-        : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
+        : ent.type === "obelisk"
+          ? Math.max(0, Math.min(100, ent.awakened ? 100 : (ent.progress || 0)))
+          : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
-        : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
+        : ent.type === "obelisk"
+          ? (ent.awakened ? "星脉状态：永恒共鸣" : `觉醒进度：${Math.floor(ent.progress || 0)}%`)
+          : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
-        : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+        : ent.type === "obelisk"
+          ? `地貌：${biome} · ${ent.awakened ? "古老诗篇已苏醒" : "等待星潮脉动或微民探索"}`
+          : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+
+    const displayName = ent.type === "obelisk" ? `${ent.rune || "✦"} ${ent.name}` : ent.name;
+    const whisperText = ent.type === "obelisk" ? (ent.awakened ? ent.verse : ent.slumberWhisper) : (ent.whisper || "……");
 
     box.innerHTML = `
       <div class="inspector-header">
-        <span class="inspector-name">${ent.name}</span>
+        <span class="inspector-name">${displayName}</span>
         <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
       </div>
       <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
@@ -367,7 +381,7 @@
       <div class="energy-bar-track">
         <div class="energy-bar-fill" style="width:${pct.toFixed(1)}%"></div>
       </div>
-      <div class="whisper">“${ent.whisper || "……"}”</div>
+      <div class="whisper">“${whisperText}”</div>
     `;
   }
 
@@ -410,6 +424,8 @@
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    const totalObelisks = (world.obelisks || []).length;
+    setText("stat-obelisk", `${world.getAwakenedObeliskCount()}/${totalObelisks}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -444,6 +460,11 @@
     world.step(dt);
     renderer.render();
     audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    if (typeof world.consumeAudioEvents === "function") {
+      for (const evt of world.consumeAudioEvents()) {
+        if (evt.type === "obelisk") audio.playObeliskChord(evt.resonance || 1);
+      }
+    }
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {
