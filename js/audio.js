@@ -91,6 +91,30 @@ class AetherAudio {
     this.playNote(587.33, 0.07, 2.4);
   }
 
+  playRelicPing() {
+    this.playNote(587.33, 0.08, 1.4);
+    this.playNote(880.0, 0.05, 1.2);
+  }
+
+  playRelicAwakenChord() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [293.66, 369.99, 440.0, 587.33, 739.99, 880.0];
+    notes.forEach((freq, idx) => {
+      const now = this.ctx.currentTime + idx * 0.11;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx % 2 === 0 ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.095 - idx * 0.008, now + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 2.9);
+    });
+  }
+
   playSeedPluck() {
     this.playNote(739.99, 0.06, 0.45);
   }
