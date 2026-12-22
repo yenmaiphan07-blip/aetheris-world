@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨遗迹 · 灵脉复苏）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星陨遗迹 · 灵脉复苏",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -18,6 +18,14 @@
   function setText(id, value) {
     const el = byId(id);
     if (el) el.textContent = value;
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 
   const canvas = byId("world-canvas");
@@ -40,7 +48,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星陨遗迹 · 灵脉复苏");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -156,6 +164,12 @@
         if (continuous) return;
         world.triggerTidePulse(pos.x, pos.y);
         audio.playPulseChord();
+        break;
+      }
+      case "meteor": {
+        if (continuous) return;
+        world.summonMeteorShower(pos.x, pos.y, 5);
+        audio.playMeteorChime();
         break;
       }
     }
@@ -320,13 +334,13 @@
     }
   });
 
-  // 更新生灵检视面板
+  // 更新生灵与遗迹检视面板
   function updateInspectorUI() {
     const box = byId("inspector-content");
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的星辰遗迹、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
       return;
     }
 
@@ -335,8 +349,40 @@
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
-      settlement: `第 ${ent.tier} 阶聚落`
+      settlement: `第 ${ent.tier} 阶聚落`,
+      obelisk: ent.awakened ? "已觉醒遗迹" : "沉睡遗迹",
+      starShard: "天降星陨"
     };
+
+    const biome = world.sampleBiome(ent.x, ent.y);
+
+    if (ent.type === "obelisk") {
+      const pct = Math.max(0, Math.min(100, ent.charge || 0));
+      const linkCount = ent.links ? ent.links.length : 0;
+      const statusLine = ent.awakened
+        ? `地貌：${biome} · 灵脉相连 ${linkCount} 处`
+        : `状态：${ent.state || "沉睡静默"} · 地貌：${biome}`;
+      const poemBlock = ent.awakened
+        ? `<div class="inspector-poem">${escapeHtml(ent.poem)}</div><div style="font-size:11px;color:var(--accent-amber);margin-top:5px">✦ 赐福：${escapeHtml(ent.blessing)}</div>`
+        : `<div class="whisper">“${escapeHtml(ent.whisper || "……")}”</div>`;
+
+      box.innerHTML = `
+        <div class="inspector-header">
+          <span class="inspector-name">${escapeHtml(ent.name)}</span>
+          <span class="inspector-tag">${escapeHtml(typeLabels.obelisk)}</span>
+        </div>
+        <div style="color:var(--text-secondary);font-size:11.5px">${escapeHtml(statusLine)}</div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
+          <span>星能共鸣：${Math.floor(pct)} / 100</span>
+          <span>${Math.floor(pct)}%</span>
+        </div>
+        <div class="energy-bar-track">
+          <div class="energy-bar-fill obelisk" style="width:${pct.toFixed(1)}%"></div>
+        </div>
+        ${poemBlock}
+      `;
+      return;
+    }
 
     const pct =
       ent.type === "settlement"
@@ -346,9 +392,11 @@
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
-        : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
+        : ent.type === "starShard"
+          ? `星能余量：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 95}`
+          : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
-    const biome = world.sampleBiome(ent.x, ent.y);
+    const fillClass = ent.type === "starShard" ? "energy-bar-fill star-shard" : "energy-bar-fill";
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
@@ -356,18 +404,18 @@
 
     box.innerHTML = `
       <div class="inspector-header">
-        <span class="inspector-name">${ent.name}</span>
-        <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
+        <span class="inspector-name">${escapeHtml(ent.name)}</span>
+        <span class="inspector-tag">${escapeHtml(typeLabels[ent.type] || ent.type)}</span>
       </div>
-      <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
+      <div style="color:var(--text-secondary);font-size:11.5px">${escapeHtml(statusLine)}</div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
-        <span>${barLabel}</span>
+        <span>${escapeHtml(barLabel)}</span>
         <span>${Math.floor(pct)}%</span>
       </div>
       <div class="energy-bar-track">
-        <div class="energy-bar-fill" style="width:${pct.toFixed(1)}%"></div>
+        <div class="${fillClass}" style="width:${pct.toFixed(1)}%"></div>
       </div>
-      <div class="whisper">“${ent.whisper || "……"}”</div>
+      <div class="whisper">“${escapeHtml(ent.whisper || "……")}”</div>
     `;
   }
 
@@ -405,11 +453,18 @@
 
   function updateHUD() {
     setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}`);
+    const celestialPill = byId("pill-celestial");
+    if (celestialPill) celestialPill.classList.toggle("eclipse-active", Boolean(world.eclipseActive));
+
     setText("stat-flora", world.flora.length);
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+
+    const obelisks = world.obelisks || [];
+    const awakenedCount = obelisks.filter((o) => o.awakened).length;
+    setText("stat-obelisk", `${awakenedCount}/${obelisks.length}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -435,6 +490,16 @@
     }
   }
 
+  function processAudioEvents() {
+    if (!world.drainEvents) return;
+    const events = world.drainEvents();
+    for (const ev of events) {
+      if (ev.type === "obeliskAwaken") audio.playObeliskAwaken();
+      else if (ev.type === "meteorImpact") audio.playMeteorChime();
+      else if (ev.type === "eclipseStart") audio.playEclipseTone();
+    }
+  }
+
   // 主循环
   let lastTime = performance.now();
   function loop(now) {
@@ -442,8 +507,14 @@
     lastTime = now;
 
     world.step(dt);
+    processAudioEvents();
     renderer.render();
-    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    audio.updateAtmosphere(
+      world.getDaylight(),
+      world.getRainIntensity(),
+      world.season,
+      world.getEclipseStrength ? world.getEclipseStrength() : 0
+    );
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {
