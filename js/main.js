@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨遗碑 · 古铭共鸣）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星陨遗碑 · 古铭共鸣",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -40,7 +40,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星陨遗碑 · 古铭共鸣");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -125,7 +125,10 @@
         const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
         world.selectedEntity = hit;
         updateInspectorUI();
-        if (hit) audio.playSeedPluck();
+        if (hit) {
+          if (hit.type === "obelisk") audio.playObeliskPing();
+          else audio.playSeedPluck();
+        }
         break;
       }
       case "seed": {
@@ -198,6 +201,17 @@
     }
     isPanning = false;
     isPainting = false;
+  });
+
+  // 双击空白处复位视角
+  canvas.addEventListener("dblclick", (e) => {
+    if (activeTool !== "inspect") return;
+    const pos = screenToWorld(e.clientX, e.clientY);
+    if (!world.findEntityAt(pos.x, pos.y, Math.max(24, 42 / renderer.camera.zoom))) {
+      renderer.camera.x = 0;
+      renderer.camera.y = 0;
+      renderer.camera.zoom = 1;
+    }
   });
 
   // 滚轮缩放视角
@@ -317,8 +331,25 @@
       } else if (hudLayer && hudLayer.classList.contains("zen-mode")) {
         hudLayer.classList.remove("zen-mode");
       }
+    } else if (e.key === "r" || e.key === "R") {
+      renderer.camera.x = 0;
+      renderer.camera.y = 0;
+      renderer.camera.zoom = 1;
     }
   });
+
+  // 消费模拟层触发的音景事件（按帧去重，避免多座星碑同时共振时音频叠爆）
+  function drainWorldEvents() {
+    if (!Array.isArray(world.pendingEvents) || world.pendingEvents.length === 0) return;
+    const seen = new Set();
+    while (world.pendingEvents.length > 0) {
+      const evt = world.pendingEvents.shift();
+      if (evt && evt.type) seen.add(evt.type);
+    }
+    if (seen.has("grand_resonance")) audio.playGrandResonance();
+    else if (seen.has("obelisk_awaken")) audio.playObeliskAwaken();
+    else if (seen.has("obelisk_ping")) audio.playObeliskPing();
+  }
 
   // 更新生灵检视面板
   function updateInspectorUI() {
@@ -326,11 +357,12 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古星碑、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。对星碑施放「星潮脉动」可加速唤醒；滚轮缩放、拖拽平移、双击空白复位视角。</div>`;
       return;
     }
 
     const typeLabels = {
+      obelisk: ent.awakened ? "已觉醒星碑" : "沉睡星碑",
       whale: "深海巨兽",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
@@ -341,34 +373,88 @@
     const pct =
       ent.type === "settlement"
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
-        : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
+        : ent.type === "obelisk"
+          ? Math.max(0, Math.min(100, ent.resonance || 0))
+          : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
-        : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
+        : ent.type === "obelisk"
+          ? `星脉共振：${Math.floor(ent.resonance || 0)} / 100`
+          : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
-    const biome = world.sampleBiome(ent.x, ent.y);
+    const biome = ent.biome || world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
-        : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+        : ent.type === "obelisk"
+          ? `状态：${ent.state || "沉睡静默"} · 地貌：${biome}`
+          : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
-    box.innerHTML = `
-      <div class="inspector-header">
-        <span class="inspector-name">${ent.name}</span>
-        <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
-      </div>
-      <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
-        <span>${barLabel}</span>
-        <span>${Math.floor(pct)}%</span>
-      </div>
-      <div class="energy-bar-track">
-        <div class="energy-bar-fill" style="width:${pct.toFixed(1)}%"></div>
-      </div>
-      <div class="whisper">“${ent.whisper || "……"}”</div>
-    `;
+    const displayName = ent.type === "obelisk" ? `${ent.glyph} ${ent.name}` : ent.name;
+    const tagClass = ent.type === "obelisk" && ent.awakened ? "inspector-tag awakened" : "inspector-tag";
+    const fillClass = ent.type === "obelisk" ? "energy-bar-fill obelisk" : "energy-bar-fill";
+    const extraLine =
+      ent.type === "obelisk"
+        ? ent.awakened
+          ? `赐福：${ent.blessing}`
+          : `提示：切换「星潮脉动」点击附近，或静待微民与鲸灵共振唤醒`
+        : "";
+
+    box.innerHTML = "";
+    const header = document.createElement("div");
+    header.className = "inspector-header";
+    const nameEl = document.createElement("span");
+    nameEl.className = "inspector-name";
+    nameEl.textContent = displayName;
+    const tagEl = document.createElement("span");
+    tagEl.className = tagClass;
+    tagEl.textContent = typeLabels[ent.type] || ent.type;
+    header.appendChild(nameEl);
+    header.appendChild(tagEl);
+
+    const statusEl = document.createElement("div");
+    statusEl.style.color = "var(--text-secondary)";
+    statusEl.style.fontSize = "11.5px";
+    statusEl.textContent = statusLine;
+
+    const barRow = document.createElement("div");
+    barRow.style.display = "flex";
+    barRow.style.justifyContent = "space-between";
+    barRow.style.fontSize = "11px";
+    barRow.style.color = "var(--text-muted)";
+    barRow.style.marginTop = "6px";
+    const barText = document.createElement("span");
+    barText.textContent = barLabel;
+    const pctText = document.createElement("span");
+    pctText.textContent = `${Math.floor(pct)}%`;
+    barRow.appendChild(barText);
+    barRow.appendChild(pctText);
+
+    const track = document.createElement("div");
+    track.className = "energy-bar-track";
+    const fill = document.createElement("div");
+    fill.className = fillClass;
+    fill.style.width = `${pct.toFixed(1)}%`;
+    track.appendChild(fill);
+
+    box.appendChild(header);
+    box.appendChild(statusEl);
+    box.appendChild(barRow);
+    box.appendChild(track);
+
+    if (extraLine) {
+      const blessEl = document.createElement("div");
+      blessEl.className = "inspector-blessing";
+      blessEl.textContent = extraLine;
+      box.appendChild(blessEl);
+    }
+
+    const whisperEl = document.createElement("div");
+    whisperEl.className = "whisper";
+    whisperEl.textContent = `“${ent.whisper || "……"}”`;
+    box.appendChild(whisperEl);
   }
 
   // 绘制实时生态种群曲线
@@ -410,6 +496,9 @@
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    const totalOb = world.obelisks.length;
+    const awakeOb = world.getAwakenedObeliskCount();
+    setText("stat-obelisk", `${awakeOb}/${totalOb}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -442,8 +531,14 @@
     lastTime = now;
 
     world.step(dt);
+    drainWorldEvents();
     renderer.render();
-    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    audio.updateAtmosphere(
+      world.getDaylight(),
+      world.getRainIntensity(),
+      world.season,
+      world.getAwakenedObeliskCount()
+    );
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {

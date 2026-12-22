@@ -33,12 +33,14 @@ class AetherAudio {
     return this.enabled;
   }
 
-  updateAtmosphere(daylight, rainIntensity = 0) {
+  updateAtmosphere(daylight, rainIntensity = 0, season = 0, awakenedCount = 0) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
-    if (now - this.lastChimeTime > 3.0 && Math.random() < 0.012 + rainIntensity * 0.01) {
+    const resonanceBoost = Math.min(0.012, awakenedCount * 0.0022);
+    if (now - this.lastChimeTime > 2.8 && Math.random() < 0.012 + rainIntensity * 0.01 + resonanceBoost) {
       const freq = this.scale[Math.floor(Math.random() * this.scale.length)];
-      this.playNote(freq * (daylight > 0.45 ? 1 : 0.5), 0.07, 2.2);
+      const seasonPitch = season === 2 ? 1.122 : (season === 3 ? 0.891 : 1.0);
+      this.playNote(freq * (daylight > 0.45 ? 1 : 0.5) * seasonPitch, 0.065 + resonanceBoost * 0.8, 2.3);
       this.lastChimeTime = now;
     }
     if (now - this.lastWhaleTime > 12.0 && Math.random() < 0.004) {
@@ -47,12 +49,12 @@ class AetherAudio {
     }
   }
 
-  playNote(freq, vol = 0.1, dur = 1.8) {
+  playNote(freq, vol = 0.1, dur = 1.8, wave = "sine") {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = "sine";
+    osc.type = wave;
     osc.frequency.setValueAtTime(freq, now);
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(vol, now + 0.08);
@@ -61,6 +63,22 @@ class AetherAudio {
     g.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + dur + 0.05);
+  }
+
+  playDelayedNote(freq, delaySec, vol = 0.09, dur = 2.4, wave = "sine") {
+    if (!this.ctx || !this.enabled) return;
+    const start = this.ctx.currentTime + delaySec;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, start);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.09);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(start);
+    osc.stop(start + dur + 0.06);
   }
 
   playChime(freq, vol = 0.1, dur = 1.6) {
@@ -83,6 +101,25 @@ class AetherAudio {
     g.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 4.1);
+  }
+
+  playObeliskPing() {
+    this.playNote(587.33, 0.08, 1.4, "triangle");
+    this.playDelayedNote(880.0, 0.08, 0.05, 1.2, "sine");
+  }
+
+  playObeliskAwaken() {
+    this.playNote(293.66, 0.13, 3.6, "triangle");
+    this.playDelayedNote(440.0, 0.12, 0.1, 3.2, "sine");
+    this.playDelayedNote(587.33, 0.28, 0.09, 3.0, "sine");
+    this.playDelayedNote(739.99, 0.48, 0.08, 2.8, "triangle");
+  }
+
+  playGrandResonance() {
+    const chord = [293.66, 369.99, 440.0, 587.33, 659.25, 880.0];
+    chord.forEach((f, i) => {
+      this.playDelayedNote(f, i * 0.22, 0.085, 4.0, i % 2 === 0 ? "triangle" : "sine");
+    });
   }
 
   playPulseChord() {
