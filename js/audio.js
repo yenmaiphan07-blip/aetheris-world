@@ -94,6 +94,46 @@ class AetherAudio {
   playSeedPluck() {
     this.playNote(739.99, 0.06, 0.45);
   }
+
+  playObeliskAwaken(awakenedCount = 1) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const chordSets = [
+      [293.66, 440.0, 587.33, 739.99],
+      [329.63, 493.88, 659.25, 880.0],
+      [369.99, 440.0, 587.33, 987.77],
+      [293.66, 369.99, 554.37, 880.0],
+      [293.66, 440.0, 587.33, 739.99, 1174.66]
+    ];
+    const notes = chordSets[Math.max(0, Math.min(chordSets.length - 1, awakenedCount - 1))];
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.14;
+      const osc = this.ctx.createOscillator();
+      const overtone = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      overtone.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      overtone.frequency.setValueAtTime(freq * 2, start);
+      const ovGain = this.ctx.createGain();
+      ovGain.gain.value = 0.25;
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(0.085, start + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 3.2);
+      osc.connect(g);
+      overtone.connect(ovGain);
+      ovGain.connect(g);
+      g.connect(this.masterGain);
+      osc.start(start);
+      overtone.start(start);
+      osc.stop(start + 3.3);
+      overtone.stop(start + 3.3);
+    });
+  }
+
+  playLanternChime() {
+    this.playNote(this.scale[Math.floor(Math.random() * 3) + 4] * 1.5, 0.032, 1.4);
+  }
 }
 
 window.AetherAudio = AetherAudio;

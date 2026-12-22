@@ -183,6 +183,7 @@ html, body {
 .dot.shard { background: var(--accent-rose); box-shadow: 0 0 8px var(--accent-rose); }
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
+.dot.obelisk { background: #ffe89e; box-shadow: 0 0 9px rgba(255, 232, 158, 0.85); }
 
 .controls-group {
   display: flex;
@@ -350,6 +351,20 @@ html, body {
   font-size: 11.5px;
   border-left: 2px solid var(--accent-cyan);
   padding-left: 8px;
+}
+
+.inspector-tag.awakened {
+  background: rgba(255, 232, 158, 0.2);
+  color: #ffe89e;
+  box-shadow: 0 0 10px rgba(255, 232, 158, 0.25);
+}
+
+.whisper.poem {
+  border-left-color: #ffe89e;
+  color: #fff2c6;
+  background: rgba(255, 232, 158, 0.06);
+  padding: 6px 8px;
+  border-radius: 0 6px 6px 0;
 }
 
 .chronicle-list {
