@@ -183,6 +183,19 @@ html, body {
 .dot.shard { background: var(--accent-rose); box-shadow: 0 0 8px var(--accent-rose); }
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
+.dot.starfall { background: #e8b8ff; box-shadow: 0 0 9px rgba(232, 184, 255, 0.9), 0 0 14px rgba(255, 196, 107, 0.55); }
+
+.stat-pill.omen-active {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, rgba(182, 140, 255, 0.24), rgba(255, 190, 107, 0.18));
+  border: 1px solid rgba(255, 200, 128, 0.45);
+  box-shadow: 0 0 14px rgba(182, 140, 255, 0.28);
+}
+
+.stat-pill.omen-active strong {
+  color: #ffe3ad;
+}
 
 .controls-group {
   display: flex;
@@ -435,6 +448,25 @@ html, body {
   height: 22px;
   background: rgba(160, 210, 255, 0.16);
   margin: 0 2px;
+}
+
+.tool-btn.omen-btn {
+  color: #f3d7ff;
+  border-color: rgba(182, 140, 255, 0.28);
+  background: rgba(132, 92, 224, 0.12);
+}
+
+.tool-btn.omen-btn:hover {
+  color: #fff6df;
+  border-color: rgba(255, 198, 118, 0.65);
+  background: linear-gradient(135deg, rgba(164, 110, 255, 0.28), rgba(255, 184, 96, 0.22));
+}
+
+.tool-btn.omen-btn.active {
+  color: #fff9e8;
+  border-color: rgba(255, 206, 122, 0.85);
+  background: linear-gradient(135deg, rgba(128, 72, 224, 0.48), rgba(255, 174, 86, 0.34));
+  box-shadow: 0 0 22px rgba(255, 190, 107, 0.35), 0 0 12px rgba(182, 140, 255, 0.45);
 }
 
 /* Evolution Modal */
