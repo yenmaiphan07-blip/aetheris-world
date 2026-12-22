@@ -64,7 +64,8 @@ const WHISPERS = {
   shardwing: ["高空的风流清晰地映出下方游弋的微光。", "双翼划过极光时，水晶会发出低鸣。", "巡视群岛是掠影一族古老的本能。", "今日的猎场比昨日更加丰饶。"],
   kin: ["我们在高处筑起灯塔，这样双星就能看见我们。", "把今日的潮汐刻进光晶石碑里吧。", "听说海那边的岛屿也亮起了温暖的火光。", "每当极光垂落，长老便会讲述创世之夜的故事。"],
   settlement: ["穹顶晶塔正柔和地汇聚着潮汐灵能。", "广场上的光晶炉火昼夜不息，照亮归途。", "微民们正在观测青冥月的轨道偏角。"],
-  whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。"]
+  whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。"],
+  starfall: ["它仍保留着划破高空时的炽烈余温。", "晶簇内部映照着双星交汇的倒影。", "微民们称它为苍穹遗落的灯种。"]
 };
 
 class AetherisWorld {
@@ -92,6 +93,14 @@ class AetherisWorld {
     this.kin = []; this.settlements = []; this.whales = [];
     this.rainZones = []; this.raindrops = []; this.pulses = [];
     this.lanterns = []; this.stars = []; this.clouds = [];
+    this.meteors = []; this.starfalls = []; this.ambientParticles = [];
+    this.celestialEvent = null;
+    this.eclipseIntensity = 0;
+    this.nextEventTimer = 64;
+    this.nextEventKind = "eclipse";
+    this.lanternTimer = 0;
+    this.eclipseBloomTimer = 0;
+
     this.chronicles = []; this.history = [];
     this.historyTimer = 0; this.entityIdCounter = 1;
     this.selectedEntity = null;
@@ -99,9 +108,17 @@ class AetherisWorld {
     this.generateStars();
     this.generateClouds();
     this.generateTerrain();
+    this.initAmbientParticles();
     this.seedInitialLife();
     this.spawnWhale();
+    // 开局落下一处星陨遗晶并拉开温和流星雨序幕，便于立即可见新纪元奇观
+    if (this.landPoints.length > 0) {
+      const firstStar = this.rng.pick(this.landPoints);
+      if (firstStar) this.spawnStarfall(firstStar.x, firstStar.y, false);
+    }
+    this.triggerMeteorShower(5, true);
     this.addChronicle("创世纪开启：双星「琥珀阳」与「青冥月」照亮浮空群岛。", true);
+    this.addChronicle("第 2 纪元异象：天际掠过初阵流星雨，双星日食的律动正在酝酿。", true);
   }
 
   resize(width, height) {
@@ -110,6 +127,12 @@ class AetherisWorld {
     const scalePos = (arr) => { for (const item of arr) { item.x *= sx; item.y *= sy; } };
     scalePos(this.flora); scalePos(this.wisps); scalePos(this.shardwings); scalePos(this.kin);
     scalePos(this.settlements); scalePos(this.rainZones); scalePos(this.lanterns); scalePos(this.whales);
+    scalePos(this.starfalls); scalePos(this.ambientParticles);
+    for (const m of this.meteors) {
+      m.x *= sx; m.y *= sy; m.tx *= sx; m.ty *= sy; m.vx *= sx; m.vy *= sy;
+      if (m.trail) { for (const pt of m.trail) { pt.x *= sx; pt.y *= sy; } }
+    }
+    for (const p of this.pulses) { p.x *= sx; p.y *= sy; }
     this.generateStars(); this.rebuildLandPoints();
   }
 
@@ -249,6 +272,147 @@ class AetherisWorld {
     this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，灵能涟漪扩散四方。`);
   }
 
+  initAmbientParticles() {
+    this.ambientParticles = [];
+    for (let i = 0; i < 42; i++) {
+      this.ambientParticles.push({
+        x: this.rng.range(0, this.width),
+        y: this.rng.range(0, this.height),
+        r: this.rng.range(1.0, 2.8),
+        vx: this.rng.range(-10, 14),
+        vy: this.rng.range(12, 28),
+        phase: this.rng.range(0, Math.PI * 2),
+        alpha: this.rng.range(0.28, 0.72)
+      });
+    }
+  }
+
+  emitSoundEvent(kind) {
+    if (!this.pendingEvents) this.pendingEvents = [];
+    if (this.pendingEvents.length < 16) this.pendingEvents.push(kind);
+  }
+
+  drainEvents() {
+    if (!this.pendingEvents || this.pendingEvents.length === 0) return [];
+    const out = this.pendingEvents;
+    this.pendingEvents = [];
+    return out;
+  }
+
+  spawnLantern(x, y, hue = 42) {
+    if (this.lanterns.length >= 64) return null;
+    const l = {
+      x: x + this.rng.range(-8, 8),
+      y: y + this.rng.range(-6, 6),
+      speed: this.rng.range(14, 26),
+      phase: this.rng.range(0, Math.PI * 2),
+      life: this.rng.range(6, 11),
+      maxLife: 11,
+      hue
+    };
+    this.lanterns.push(l);
+    return l;
+  }
+
+  spawnStarfall(x, y, fromMeteor = true) {
+    if (this.starfalls.length >= 14) {
+      let oldestIdx = 0;
+      for (let i = 1; i < this.starfalls.length; i++) {
+        if ((this.starfalls[i].age || 0) > (this.starfalls[oldestIdx].age || 0)) oldestIdx = i;
+      }
+      if (this.selectedEntity === this.starfalls[oldestIdx]) this.selectedEntity = null;
+      this.starfalls.splice(oldestIdx, 1);
+    }
+    const maxEnergy = Math.round(this.rng.range(120, 175));
+    const sf = {
+      id: this.entityIdCounter++,
+      type: "starfall",
+      name: `${this.rng.pick(["星陨", "天枢", "曦晶", "青曜", "穹碎"])}${this.rng.pick(["残簇", "矿脉", "灯核", "棱晶"])}`,
+      x,
+      y,
+      energy: maxEnergy,
+      maxEnergy,
+      age: 0,
+      bornDay: this.dayCount,
+      hue: this.rng.pick([46, 188, 286, 336]),
+      phase: this.rng.range(0, Math.PI * 2),
+      state: fromMeteor ? "余温闪烁" : "古老星屑",
+      whisper: this.rng.pick(WHISPERS.starfall)
+    };
+    this.starfalls.push(sf);
+    if (fromMeteor) this.emitSoundEvent("starfall");
+    return sf;
+  }
+
+  spawnMeteor(targetX, targetY) {
+    const tx = targetX != null ? targetX : this.rng.range(this.width * 0.1, this.width * 0.9);
+    const ty = targetY != null ? targetY : this.rng.range(this.height * 0.14, this.height * 0.86);
+    const offsetX = this.rng.range(240, 380);
+    const offsetY = this.rng.range(210, 320);
+    const sx = tx - offsetX;
+    const sy = ty - offsetY;
+    const duration = this.rng.range(0.85, 1.35);
+    const m = {
+      x: sx,
+      y: sy,
+      tx,
+      ty,
+      vx: (tx - sx) / duration,
+      vy: (ty - sy) / duration,
+      life: duration,
+      maxLife: duration,
+      hue: this.rng.pick([42, 186, 210, 320]),
+      trail: []
+    };
+    this.meteors.push(m);
+    this.emitSoundEvent("meteor");
+    return m;
+  }
+
+  triggerMeteorShower(count = 9, silentIntro = false) {
+    this.celestialEvent = {
+      kind: "meteor",
+      label: "流星雨",
+      timer: count * 1.15 + 2.5,
+      maxTimer: count * 1.15 + 2.5,
+      remaining: count,
+      spawnCooldown: 0.35
+    };
+    if (!silentIntro) {
+      this.addChronicle(`天象奇观：璀璨流星雨划破苍穹，预计坠落 ${count} 束星火。`, true);
+      this.spawnMeteor();
+      this.celestialEvent.remaining = Math.max(0, this.celestialEvent.remaining - 1);
+    }
+  }
+
+  triggerEclipse(duration = 22) {
+    if (this.celestialEvent && this.celestialEvent.kind === "eclipse") {
+      this.celestialEvent.timer = Math.max(this.celestialEvent.timer, duration);
+      return;
+    }
+    this.celestialEvent = {
+      kind: "eclipse",
+      label: "双星日食",
+      timer: duration,
+      maxTimer: duration
+    };
+    this.eclipseBloomTimer = 0;
+    for (const f of this.flora) {
+      f.energy = Math.min(f.maxEnergy, f.energy + 28);
+    }
+    for (const st of this.settlements) {
+      for (let i = 0; i < 3; i++) this.spawnLantern(st.x, st.y, 40 + this.rng.range(-8, 12));
+    }
+    this.emitSoundEvent("eclipse");
+    this.addChronicle("天象奇观：琥珀阳与青冥月交汇日食！全岛光孢同步暴绽，城邦放飞浮光灯笼。", true);
+  }
+
+  getCelestialStatus() {
+    if (!this.celestialEvent) return "星穹宁静";
+    const pct = Math.max(0, Math.min(100, Math.round((this.celestialEvent.timer / Math.max(1, this.celestialEvent.maxTimer)) * 100)));
+    return `${this.celestialEvent.label} · ${pct}%`;
+  }
+
   addChronicle(text, highlight = false) {
     const timeLabel = `第${this.dayCount}昼夜 · ${this.getPhaseName()}`;
     this.chronicles.unshift({ text, timeLabel, highlight });
@@ -256,7 +420,11 @@ class AetherisWorld {
   }
 
   getDaylight() { const raw = Math.sin((this.timeOfDay - 0.25) * Math.PI * 2); return Math.max(0, Math.min(1, raw * 0.5 + 0.5)); }
-  getAuroraStrength() { const night = 1 - this.getDaylight(); return Math.max(0, (night - 0.42) / 0.58); }
+  getAuroraStrength() {
+    const night = 1 - this.getDaylight();
+    const base = Math.max(0, (night - 0.42) / 0.58);
+    return Math.min(1, Math.max(base, (this.eclipseIntensity || 0) * 0.96));
+  }
   getRainIntensity() { return Math.min(1, this.rainZones.length * 0.45); }
   getPhaseName() {
     const t = this.timeOfDay;
@@ -274,7 +442,7 @@ class AetherisWorld {
         if (d < bestDist) { bestDist = d; best = e; }
       }
     };
-    scan(this.whales, 28); scan(this.settlements, 10); scan(this.kin); scan(this.shardwings); scan(this.wisps);
+    scan(this.whales, 28); scan(this.settlements, 10); scan(this.starfalls, 6); scan(this.kin); scan(this.shardwings); scan(this.wisps);
     return best;
   }
 
@@ -289,6 +457,104 @@ class AetherisWorld {
 
     const daylight = this.getDaylight();
     for (const c of this.clouds) { c.x += c.speed * dt; if (c.x - c.rx > this.width) c.x = -c.rx; }
+
+    // 更新天象调度（流星雨 / 双星日食）
+    if (this.celestialEvent) {
+      this.celestialEvent.timer -= dt;
+      if (this.celestialEvent.kind === "meteor" && this.celestialEvent.remaining > 0) {
+        this.celestialEvent.spawnCooldown -= dt;
+        if (this.celestialEvent.spawnCooldown <= 0) {
+          const targetPt = this.landPoints.length > 0 && Math.random() < 0.72 ? this.rng.pick(this.landPoints) : null;
+          this.spawnMeteor(
+            targetPt ? targetPt.x + this.rng.range(-28, 28) : undefined,
+            targetPt ? targetPt.y + this.rng.range(-24, 24) : undefined
+          );
+          this.celestialEvent.remaining--;
+          this.celestialEvent.spawnCooldown = this.rng.range(0.55, 1.35);
+        }
+      }
+      if (this.celestialEvent.kind === "eclipse") {
+        const edge = Math.min(this.celestialEvent.timer, this.celestialEvent.maxTimer - this.celestialEvent.timer);
+        const targetInt = Math.max(0, Math.min(1, edge / 3.8));
+        this.eclipseIntensity += (targetInt - this.eclipseIntensity) * Math.min(1, dt * 3);
+        this.eclipseBloomTimer += dt;
+        if (this.eclipseBloomTimer >= 1.8) {
+          this.eclipseBloomTimer = 0;
+          for (const st of this.settlements) {
+            this.spawnLantern(st.x, st.y, 44 + this.rng.range(-10, 14));
+          }
+        }
+      } else {
+        this.eclipseIntensity = Math.max(0, this.eclipseIntensity - dt * 0.45);
+      }
+      if (this.celestialEvent.timer <= 0) {
+        const endedKind = this.celestialEvent.kind;
+        this.celestialEvent = null;
+        this.nextEventTimer = this.rng.range(58, 92);
+        this.nextEventKind = endedKind === "meteor" ? "eclipse" : "meteor";
+        if (endedKind === "eclipse") {
+          this.addChronicle("日冕渐散，双星重返各自轨道，群岛余晖未歇。");
+        }
+      }
+    } else {
+      this.eclipseIntensity = Math.max(0, this.eclipseIntensity - dt * 0.45);
+      this.nextEventTimer -= dt;
+      if (this.nextEventTimer <= 0) {
+        if (this.nextEventKind === "eclipse") this.triggerEclipse(22);
+        else this.triggerMeteorShower(9);
+      }
+    }
+
+    // 夜晚自然放飞少量浮光灯笼
+    this.lanternTimer += dt;
+    if (daylight < 0.34 && this.lanternTimer >= 3.2) {
+      this.lanternTimer = 0;
+      const st = this.settlements.length > 0 ? this.rng.pick(this.settlements) : null;
+      if (st) this.spawnLantern(st.x, st.y, 38 + this.rng.range(-6, 10));
+    }
+
+    // 更新季节飘落粒子
+    for (const ap of this.ambientParticles) {
+      const sway = Math.sin(this.elapsed * 0.9 + ap.phase) * 14;
+      ap.x += (ap.vx + sway * 0.4) * dt;
+      ap.y += ap.vy * (this.season === 2 ? 1.1 : 0.72) * dt;
+      if (ap.y > this.height + 10) { ap.y = -10; ap.x = Math.random() * this.width; }
+      if (ap.x > this.width + 10) ap.x = -10;
+      if (ap.x < -10) ap.x = this.width + 10;
+    }
+
+    // 更新流星轨迹与星陨凝结
+    for (let i = this.meteors.length - 1; i >= 0; i--) {
+      const m = this.meteors[i];
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.life -= dt;
+      m.trail.push({ x: m.x, y: m.y });
+      if (m.trail.length > 16) m.trail.shift();
+      if (m.life <= 0) {
+        this.pulses.push({ x: m.tx, y: m.ty, radius: 4, maxRadius: 72, alpha: 0.9, hue: m.hue });
+        const e = this.sampleElevation(m.tx, m.ty);
+        if (e >= 0.36 && Math.random() < 0.85) {
+          this.spawnStarfall(m.tx, m.ty, true);
+        } else if (Math.random() < 0.35) {
+          // 落海也激起一次星潮滋养光孢
+          for (const f of this.flora) {
+            if (Math.hypot(f.x - m.tx, f.y - m.ty) < 120) f.energy = Math.min(f.maxEnergy, f.energy + 18);
+          }
+        }
+        this.meteors.splice(i, 1);
+      }
+    }
+
+    // 更新星陨矿脉老化
+    for (let i = this.starfalls.length - 1; i >= 0; i--) {
+      const sf = this.starfalls[i];
+      sf.age += dt;
+      if (sf.energy <= 0) {
+        if (this.selectedEntity === sf) this.selectedEntity = null;
+        this.starfalls.splice(i, 1);
+      }
+    }
 
     // 更新巨兽
     for (const w of this.whales) {
@@ -329,21 +595,23 @@ class AetherisWorld {
     this.updateSettlementsAndKin(dt, daylight);
 
     if (this.historyTimer += dt, this.historyTimer >= 1.2) {
-      this.historyTimer = 0; this.history.push({ flora: this.flora.length, wisps: this.wisps.length, shardwings: this.shardwings.length, kin: this.kin.length });
+      this.historyTimer = 0;
+      this.history.push({ flora: this.flora.length, wisps: this.wisps.length, shardwings: this.shardwings.length, kin: this.kin.length, starfalls: this.starfalls.length });
       if (this.history.length > 60) this.history.shift();
     }
   }
 
   updateFlora(dt, daylight) {
     const seasonBuff = this.season === 0 ? 1.5 : (this.season === 1 ? 1.2 : (this.season === 2 ? 0.6 : 0.8));
+    const eclipseBuff = 1 + (this.eclipseIntensity || 0) * 2.8;
     for (let i = this.flora.length - 1; i >= 0; i--) {
       const f = this.flora[i]; f.age += dt;
       let rainBoost = 0;
       for (const z of this.rainZones) {
         if (Math.hypot(f.x - z.x, f.y - z.y) < z.radius) { rainBoost = 16; break; }
       }
-      f.energy = Math.min(f.maxEnergy, f.energy + (2.4 + daylight * 4.5 + rainBoost) * dt * seasonBuff);
-      if (f.energy > 86 && this.flora.length < 220 && Math.random() < dt * 0.05) {
+      f.energy = Math.min(f.maxEnergy, f.energy + (2.4 + daylight * 4.5 + rainBoost) * dt * seasonBuff * eclipseBuff);
+      if (f.energy > 86 && this.flora.length < 220 && Math.random() < dt * (0.05 + (this.eclipseIntensity || 0) * 0.08)) {
         const a = Math.random() * Math.PI * 2, r = this.rng.range(14, 34);
         if (this.spawnFlora(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r)) f.energy -= 32;
       }
@@ -388,7 +656,8 @@ class AetherisWorld {
           const d = Math.max(1, preyDist); ax += ((prey.x - s.x) / d) * 125; ay += ((prey.y - s.y) / d) * 125; s.state = "俯冲狩猎";
           if (d < 13) {
             if (this.selectedEntity === prey) this.selectedEntity = null;
-            this.wisps.splice(this.wisps.indexOf(prey), 1);
+            const preyIdx = this.wisps.indexOf(prey);
+            if (preyIdx >= 0) this.wisps.splice(preyIdx, 1);
             s.energy = Math.min(s.maxEnergy, s.energy + 62);
           }
         }
@@ -407,27 +676,50 @@ class AetherisWorld {
 
   updateSettlementsAndKin(dt, daylight) {
     for (const st of this.settlements) {
-      st.age += dt; st.pulse += dt * 2.2; st.lightStored += dt * (0.65 + (1 - daylight) * 0.5);
+      st.age += dt; st.pulse += dt * 2.2;
+      st.lightStored += dt * (0.65 + (1 - daylight) * 0.5 + (this.eclipseIntensity || 0) * 1.4);
       if (st.lightStored >= (st.tier === 1 ? 85 : 210) && st.tier < 3) {
         st.tier++; st.name = `${st.baseName}${SETTLEMENT_SUFFIX[st.tier - 1]}`;
         this.addChronicle(`「${st.name}」扩建完成，迈向第 ${st.tier} 阶文明！`, true);
+        for (let i = 0; i < 4; i++) this.spawnLantern(st.x, st.y, 44);
       }
     }
     for (const k of this.kin) {
       k.age += dt; const home = this.settlements.find(s => s.id === k.homeId) || this.settlements[0]; if (!home) continue;
       let tx = home.x, ty = home.y;
-      if (this.season === 3 && k.carrying < 6) {
+      let moveSpeed = 24;
+      if (this.season === 3 && k.carrying < 6 && this.eclipseIntensity < 0.2) {
         k.state = "晶塔祈祷";
       } else if (k.carrying >= 18) {
-        k.state = "归还光晶"; const d = Math.hypot(home.x - k.x, home.y - k.y); if (d < 16) { home.lightStored += k.carrying; k.carrying = 0; k.energy = Math.min(k.maxEnergy, k.energy + 18); }
+        k.state = "归还光晶"; const d = Math.hypot(home.x - k.x, home.y - k.y);
+        if (d < 16) { home.lightStored += k.carrying; k.carrying = 0; k.energy = Math.min(k.maxEnergy, k.energy + 18); }
       } else {
-        let bestFlora = null, bestDist = 145;
-        for (const f of this.flora) { const d = Math.hypot(f.x - k.x, f.y - k.y); if (d < bestDist) { bestDist = d; bestFlora = f; } }
-        if (bestFlora) { tx = bestFlora.x; ty = bestFlora.y; k.state = "采集光晶"; if (bestDist < 13) { const take = Math.min(16 * dt, bestFlora.energy - 8); if (take > 0) { bestFlora.energy -= take; k.carrying += take; } } }
-        else { k.state = "巡守聚落"; }
+        // 优先探索并采掘附近稀有的星陨矿脉
+        let bestStar = null, bestStarDist = 210;
+        for (const sf of this.starfalls) {
+          const d = Math.hypot(sf.x - k.x, sf.y - k.y);
+          if (d < bestStarDist) { bestStarDist = d; bestStar = sf; }
+        }
+        if (bestStar) {
+          tx = bestStar.x; ty = bestStar.y; moveSpeed = 30;
+          k.state = "采掘星陨";
+          if (bestStarDist < 15) {
+            const take = Math.min(28 * dt, bestStar.energy);
+            if (take > 0) {
+              bestStar.energy -= take;
+              k.carrying += take * 1.45;
+              bestStar.state = "微民采掘中";
+            }
+          }
+        } else {
+          let bestFlora = null, bestDist = 145;
+          for (const f of this.flora) { const d = Math.hypot(f.x - k.x, f.y - k.y); if (d < bestDist) { bestDist = d; bestFlora = f; } }
+          if (bestFlora) { tx = bestFlora.x; ty = bestFlora.y; k.state = "采集光晶"; if (bestDist < 13) { const take = Math.min(16 * dt, bestFlora.energy - 8); if (take > 0) { bestFlora.energy -= take; k.carrying += take; } } }
+          else { k.state = "巡守聚落"; }
+        }
       }
       const dx = tx - k.x, dy = ty - k.y, dist = Math.hypot(dx, dy);
-      if (dist > 2) { k.x += (dx / dist) * 24 * dt; k.y += (dy / dist) * 24 * dt; }
+      if (dist > 2) { k.x += (dx / dist) * moveSpeed * dt; k.y += (dy / dist) * moveSpeed * dt; }
     }
   }
 }

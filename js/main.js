@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨日蚀 · 双穹交响）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星陨日蚀 · 双穹交响",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -40,7 +40,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星陨日蚀 · 双穹交响");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -156,6 +156,11 @@
         if (continuous) return;
         world.triggerTidePulse(pos.x, pos.y);
         audio.playPulseChord();
+        break;
+      }
+      case "meteor": {
+        if (continuous) return;
+        world.spawnMeteor(pos.x, pos.y);
         break;
       }
     }
@@ -295,6 +300,15 @@
     });
   }
 
+  // 双星交汇日食祈唤按钮绑定
+  const eclipseBtn = byId("btn-eclipse");
+  if (eclipseBtn) {
+    eclipseBtn.addEventListener("click", () => {
+      world.triggerEclipse(22);
+      updateHUD();
+    });
+  }
+
   // 演化时间轴弹窗绑定
   const evoModal = byId("evo-modal");
   const evoBtn = byId("btn-evolutions");
@@ -326,12 +340,13 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、星陨矿脉、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
       return;
     }
 
     const typeLabels = {
       whale: "深海巨兽",
+      starfall: "星陨矿脉",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
@@ -346,13 +361,17 @@
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
-        : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
+        : (ent.type === "starfall"
+          ? `星辰残能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`
+          : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`);
 
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
-        : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+        : (ent.type === "starfall"
+          ? `坠落：第 ${ent.bornDay || 1} 昼夜 · ${ent.state || "余温闪烁"} · ${biome}`
+          : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`);
 
     box.innerHTML = `
       <div class="inspector-header">
@@ -382,12 +401,13 @@
       { key: "flora", color: "#5ee6a8", max: 240 },
       { key: "wisps", color: "#5ce1e6", max: 90 },
       { key: "shardwings", color: "#ff6e9c", max: 26 },
-      { key: "kin", color: "#ffbe6b", max: 64 }
+      { key: "kin", color: "#ffbe6b", max: 64 },
+      { key: "starfalls", color: "#ffd97d", max: 14 }
     ];
 
     for (const s of series) {
       sparkCtx.strokeStyle = s.color;
-      sparkCtx.lineWidth = 1.6;
+      sparkCtx.lineWidth = s.key === "starfalls" ? 1.2 : 1.6;
       sparkCtx.beginPath();
       world.history.forEach((pt, idx) => {
         const x = (idx / Math.max(1, world.history.length - 1)) * (w - 8) + 4;
@@ -405,11 +425,17 @@
 
   function updateHUD() {
     setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}`);
+    const celestialEl = byId("stat-celestial");
+    if (celestialEl) {
+      celestialEl.textContent = world.getCelestialStatus();
+      celestialEl.classList.toggle("active-event", Boolean(world.celestialEvent));
+    }
     setText("stat-flora", world.flora.length);
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    setText("stat-starfall", world.starfalls.length);
 
     updateInspectorUI();
     drawSparklines();
@@ -442,8 +468,14 @@
     lastTime = now;
 
     world.step(dt);
+    const events = world.drainEvents();
+    for (const ev of events) {
+      if (ev === "meteor") audio.playMeteorWhoosh();
+      else if (ev === "starfall") audio.playStarfallChime();
+      else if (ev === "eclipse") audio.playEclipseChord();
+    }
     renderer.render();
-    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity(), world.eclipseIntensity || 0);
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {

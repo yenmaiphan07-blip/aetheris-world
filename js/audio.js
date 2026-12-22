@@ -33,12 +33,14 @@ class AetherAudio {
     return this.enabled;
   }
 
-  updateAtmosphere(daylight, rainIntensity = 0) {
+  updateAtmosphere(daylight, rainIntensity = 0, eclipseIntensity = 0) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
-    if (now - this.lastChimeTime > 3.0 && Math.random() < 0.012 + rainIntensity * 0.01) {
+    const chance = 0.012 + rainIntensity * 0.01 + eclipseIntensity * 0.018;
+    if (now - this.lastChimeTime > (eclipseIntensity > 0.2 ? 2.1 : 3.0) && Math.random() < chance) {
       const freq = this.scale[Math.floor(Math.random() * this.scale.length)];
-      this.playNote(freq * (daylight > 0.45 ? 1 : 0.5), 0.07, 2.2);
+      const pitch = eclipseIntensity > 0.2 ? 0.5 : (daylight > 0.45 ? 1 : 0.5);
+      this.playNote(freq * pitch, 0.07 + eclipseIntensity * 0.02, 2.2 + eclipseIntensity * 1.1);
       this.lastChimeTime = now;
     }
     if (now - this.lastWhaleTime > 12.0 && Math.random() < 0.004) {
@@ -83,6 +85,39 @@ class AetherAudio {
     g.connect(this.masterGain);
     osc.start(now);
     osc.stop(now + 4.1);
+  }
+
+  playMeteorWhoosh() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(880 + Math.random() * 180, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.72);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.045, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.78);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.82);
+  }
+
+  playStarfallChime() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [587.33, 880.0, 1174.66];
+    const base = notes[Math.floor(Math.random() * notes.length)];
+    this.playNote(base, 0.065, 1.4);
+    this.playNote(base * 1.5, 0.032, 1.8);
+  }
+
+  playEclipseChord() {
+    if (!this.ctx || !this.enabled) return;
+    const chord = [146.83, 220.0, 293.66, 369.99, 554.37, 659.25];
+    chord.forEach((f, idx) => {
+      this.playNote(f, Math.max(0.03, 0.11 - idx * 0.013), 4.4);
+    });
   }
 
   playPulseChord() {
