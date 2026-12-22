@@ -94,6 +94,63 @@ class AetherAudio {
   playSeedPluck() {
     this.playNote(739.99, 0.06, 0.45);
   }
+
+  playMeteorWhoosh() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(1046.5, now);
+    osc.frequency.exponentialRampToValueAtTime(293.66, now + 0.95);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.055, now + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 1.2);
+    this.playNote(880, 0.035, 1.3);
+  }
+
+  playObeliskAwaken() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const freqs = [146.83, 220.0, 369.99, 440.0, 587.33];
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(f, now + idx * 0.07);
+      g.gain.setValueAtTime(0.0001, now + idx * 0.07);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.11 : 0.075, now + idx * 0.07 + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 3.4);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now + idx * 0.07);
+      osc.stop(now + idx * 0.07 + 3.5);
+    });
+  }
+
+  playResonanceChord() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const arpeggio = [293.66, 369.99, 440.0, 587.33, 659.25, 880.0];
+    arpeggio.forEach((f, idx) => {
+      const t = now + idx * 0.14;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.085, t + 0.16);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 4.2);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(t);
+      osc.stop(t + 4.3);
+    });
+  }
 }
 
 window.AetherAudio = AetherAudio;
