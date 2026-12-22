@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星碑初醒 · 穹光回响）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星碑初醒 · 穹光回响",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -36,11 +36,13 @@
   let dragDistance = 0;
   let lastPointer = { x: 0, y: 0 };
   let lastPaintTime = 0;
+  let followTarget = null;
+  let resetCameraPending = false;
 
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星碑初醒 · 穹光回响");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -125,7 +127,10 @@
         const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
         world.selectedEntity = hit;
         updateInspectorUI();
-        if (hit) audio.playSeedPluck();
+        if (hit) {
+          if (hit.type === "obelisk") audio.playObeliskInspect(hit.awakened);
+          else audio.playSeedPluck();
+        }
         break;
       }
       case "seed": {
@@ -183,6 +188,10 @@
     const dy = e.clientY - lastPointer.y;
     if (isPanning) {
       dragDistance += Math.hypot(dx, dy);
+      if (dragDistance > 3) {
+        followTarget = null;
+        resetCameraPending = false;
+      }
       renderer.camera.x += dx / renderer.camera.zoom;
       renderer.camera.y += dy / renderer.camera.zoom;
       lastPointer = { x: e.clientX, y: e.clientY };
@@ -200,10 +209,32 @@
     isPainting = false;
   });
 
+  // 双击生灵、聚落或星碑开启平滑追踪视角；双击空白取消追踪
+  canvas.addEventListener("dblclick", (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    const hitRadius = Math.max(24, 42 / renderer.camera.zoom);
+    const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
+    if (hit) {
+      world.selectedEntity = hit;
+      followTarget = hit;
+      resetCameraPending = false;
+      if (renderer.camera.zoom < 1.35 && hit.type !== "whale") {
+        renderer.camera.zoom = 1.6;
+      }
+      updateInspectorUI();
+      if (hit.type === "obelisk") audio.playObeliskInspect(hit.awakened);
+      else audio.playSeedPluck();
+    } else {
+      followTarget = null;
+      resetCameraPending = true;
+    }
+  });
+
   // 滚轮缩放视角
   canvas.addEventListener(
     "wheel",
     (e) => {
+      resetCameraPending = false;
       const factor = e.deltaY > 0 ? 0.9 : 1.1;
       renderer.camera.zoom = Math.max(0.5, Math.min(4.5, renderer.camera.zoom * factor));
       e.preventDefault();
@@ -284,6 +315,9 @@
       fresh.timeScale = prevScale;
       fresh.paused = prevPaused;
       Object.assign(world, fresh);
+      followTarget = null;
+      resetCameraPending = false;
+      lastChronicleLen = -1;
       renderer.camera.x = 0;
       renderer.camera.y = 0;
       renderer.camera.zoom = 1;
@@ -317,16 +351,48 @@
       } else if (hudLayer && hudLayer.classList.contains("zen-mode")) {
         hudLayer.classList.remove("zen-mode");
       }
+    } else if (e.key === "r" || e.key === "R") {
+      followTarget = null;
+      resetCameraPending = true;
     }
   });
 
-  // 更新生灵检视面板
+  // 更新生灵与遗迹检视面板
   function updateInspectorUI() {
     const box = byId("inspector-content");
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古星碑、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽平移，双击追踪、R 键复位。</div>`;
+      return;
+    }
+
+    if (ent.type === "obelisk") {
+      const pct = Math.max(0, Math.min(100, (ent.charge / ent.maxCharge) * 100));
+      const biome = world.sampleBiome(ent.x, ent.y);
+      const tagText = ent.awakened ? "远古星碑 · 已觉醒" : `远古星碑 · ${ent.state}`;
+      const barLabel = ent.awakened ? "灵脉已连结" : `觉醒共鸣：${Math.floor(ent.charge)} / ${ent.maxCharge}`;
+      const whisperCls = ent.awakened ? "whisper inscription" : "whisper";
+      const hint = ent.awakened
+        ? `祝福生效中：${ent.blessingDesc}`
+        : `待解祝福：${ent.blessingDesc} · 可用「星潮脉动」加速唤醒`;
+
+      box.innerHTML = `
+        <div class="inspector-header">
+          <span class="inspector-name">${ent.name}</span>
+          <span class="inspector-tag">${tagText}</span>
+        </div>
+        <div style="color:var(--text-secondary);font-size:11.5px">祝福：${ent.blessing} · 地貌：${biome}</div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
+          <span>${barLabel}</span>
+          <span>${Math.floor(pct)}%</span>
+        </div>
+        <div class="energy-bar-track">
+          <div class="energy-bar-fill obelisk" style="width:${pct.toFixed(1)}%"></div>
+        </div>
+        <div class="${whisperCls}">“${ent.whisper || "……"}”</div>
+        <div class="inspector-hint">${hint}</div>
+      `;
       return;
     }
 
@@ -410,6 +476,7 @@
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    setText("stat-obelisk", `${world.getAwakenedObeliskCount()}/${world.obelisks.length}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -435,6 +502,34 @@
     }
   }
 
+  function updateCamera(dt) {
+    const smooth = Math.min(1, dt * 6);
+    if (followTarget) {
+      if (!world.hasEntity(followTarget)) {
+        followTarget = null;
+        return;
+      }
+      const targetX = world.width / 2 - followTarget.x;
+      const targetY = world.height / 2 - followTarget.y;
+      renderer.camera.x += (targetX - renderer.camera.x) * smooth;
+      renderer.camera.y += (targetY - renderer.camera.y) * smooth;
+    } else if (resetCameraPending) {
+      renderer.camera.x += (0 - renderer.camera.x) * smooth;
+      renderer.camera.y += (0 - renderer.camera.y) * smooth;
+      renderer.camera.zoom += (1 - renderer.camera.zoom) * smooth;
+      if (
+        Math.abs(renderer.camera.x) < 0.5 &&
+        Math.abs(renderer.camera.y) < 0.5 &&
+        Math.abs(renderer.camera.zoom - 1) < 0.01
+      ) {
+        renderer.camera.x = 0;
+        renderer.camera.y = 0;
+        renderer.camera.zoom = 1;
+        resetCameraPending = false;
+      }
+    }
+  }
+
   // 主循环
   let lastTime = performance.now();
   function loop(now) {
@@ -442,8 +537,14 @@
     lastTime = now;
 
     world.step(dt);
+    const events = world.consumeEvents();
+    for (const ev of events) {
+      if (ev.type === "obelisk_awaken") audio.playObeliskAwaken(ev.order);
+      else if (ev.type === "grand_resonance") audio.playGrandResonance();
+    }
+    updateCamera(dt);
     renderer.render();
-    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity(), world.season);
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {
