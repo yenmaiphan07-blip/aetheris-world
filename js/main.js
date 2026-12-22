@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星碑初醒 · 天穹共鸣）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星碑初醒 · 天穹共鸣",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -30,17 +30,27 @@
   const renderer = new window.AetherisRenderer(canvas, world);
   const audio = new window.AetherAudio();
 
+  function handleRuinEvent(evt) {
+    if (!evt) return;
+    if (evt.kind === "charge") audio.playRuinChargeTone(evt.ratio || 0.5);
+    else if (evt.kind === "awaken") audio.playRuinAwakenChord();
+    else if (evt.kind === "resonance") audio.playResonanceFanfare();
+  }
+  world.onRuinEvent = handleRuinEvent;
+
   let activeTool = "inspect";
   let isPanning = false;
   let isPainting = false;
   let dragDistance = 0;
   let lastPointer = { x: 0, y: 0 };
   let lastPaintTime = 0;
+  let ruinFocusIdx = 0;
+  let cameraTarget = null;
 
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星碑初醒 · 天穹共鸣");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -182,6 +192,7 @@
     const dx = e.clientX - lastPointer.x;
     const dy = e.clientY - lastPointer.y;
     if (isPanning) {
+      cameraTarget = null;
       dragDistance += Math.hypot(dx, dy);
       renderer.camera.x += dx / renderer.camera.zoom;
       renderer.camera.y += dy / renderer.camera.zoom;
@@ -204,6 +215,7 @@
   canvas.addEventListener(
     "wheel",
     (e) => {
+      cameraTarget = null;
       const factor = e.deltaY > 0 ? 0.9 : 1.1;
       renderer.camera.zoom = Math.max(0.5, Math.min(4.5, renderer.camera.zoom * factor));
       e.preventDefault();
@@ -273,6 +285,24 @@
     exitZenBtn.addEventListener("click", () => hudLayer.classList.remove("zen-mode"));
   }
 
+  // 点击顶部星碑计数巡礼至下一座远古星碑
+  const ruinPill = byId("pill-ruin");
+  if (ruinPill) {
+    ruinPill.addEventListener("click", () => {
+      if (!world.ruins || world.ruins.length === 0) return;
+      const target = world.ruins[ruinFocusIdx % world.ruins.length];
+      ruinFocusIdx = (ruinFocusIdx + 1) % world.ruins.length;
+      world.selectedEntity = target;
+      cameraTarget = {
+        x: world.width / 2 - target.x,
+        y: world.height / 2 - target.y,
+        zoom: Math.max(1.25, Math.min(2.1, renderer.camera.zoom < 1.1 ? 1.55 : renderer.camera.zoom))
+      };
+      updateInspectorUI();
+      audio.playChime(target.awakened ? 587.33 : 440.0, 0.08, 1.4);
+    });
+  }
+
   // 重塑新群岛种子绑定
   const reseedBtn = byId("btn-reseed");
   if (reseedBtn) {
@@ -283,7 +313,11 @@
       const fresh = new window.AetherisWorld(window.innerWidth, window.innerHeight, newSeed);
       fresh.timeScale = prevScale;
       fresh.paused = prevPaused;
+      fresh.onRuinEvent = handleRuinEvent;
       Object.assign(world, fresh);
+      cameraTarget = null;
+      ruinFocusIdx = 0;
+      lastChronicleLen = -1;
       renderer.camera.x = 0;
       renderer.camera.y = 0;
       renderer.camera.zoom = 1;
@@ -317,6 +351,8 @@
       } else if (hudLayer && hudLayer.classList.contains("zen-mode")) {
         hudLayer.classList.remove("zen-mode");
       }
+    } else if (e.key === "r" || e.key === "R") {
+      cameraTarget = { x: 0, y: 0, zoom: 1 };
     }
   });
 
@@ -326,7 +362,33 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古星碑、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的脉动与诗篇。使用「星潮脉动」可为沉睡星碑充能；滚轮缩放、拖拽平移，按 R 键复位视角。</div>`;
+      return;
+    }
+
+    const biome = world.sampleBiome(ent.x, ent.y);
+
+    if (ent.type === "ruin") {
+      const pct = Math.max(0, Math.min(100, (ent.charge / (ent.maxCharge || 100)) * 100));
+      const tag = ent.awakened ? "远古星碑 · 已觉醒" : "沉睡星碑";
+      const contentBlock = ent.awakened
+        ? `<div class="ruin-blessing">✦ 祝福：${ent.blessingName}（${ent.blessingDesc}）</div><div class="ruin-poem">${ent.poem}</div>`
+        : `<div class="whisper">“${ent.riddle}”</div><div class="inspector-tip">提示：切换底部「✨ 星潮脉动」在星碑旁施法，或等待探碑微民与鲸灵共鸣将其唤醒。</div>`;
+      box.innerHTML = `
+        <div class="inspector-header">
+          <span class="inspector-name">${ent.name}</span>
+          <span class="inspector-tag">${tag}</span>
+        </div>
+        <div style="color:var(--text-secondary);font-size:11.5px">状态：${ent.state} · 地貌：${biome}</div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
+          <span>${ent.awakened ? "星脉共鸣充盈" : "封印松动进度"}</span>
+          <span>${Math.floor(pct)}%</span>
+        </div>
+        <div class="energy-bar-track">
+          <div class="energy-bar-fill" style="width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.color}, #fff2b2)"></div>
+        </div>
+        ${contentBlock}
+      `;
       return;
     }
 
@@ -334,7 +396,7 @@
       whale: "深海巨兽",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
-      kin: "筑光微民",
+      kin: ent.role === "探碑者" ? "探碑微民" : "筑光微民",
       settlement: `第 ${ent.tier} 阶聚落`
     };
 
@@ -348,7 +410,6 @@
         ? `光晶储备：${Math.floor(ent.lightStored)}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
-    const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
@@ -410,6 +471,8 @@
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    setText("stat-ruin", `${world.getAwakenedRuinCount()}/${world.ruins.length}`);
+    if (ruinPill) ruinPill.classList.toggle("resonating", Boolean(world.networkResonance));
 
     updateInspectorUI();
     drawSparklines();
@@ -441,9 +504,26 @@
     const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
 
+    if (cameraTarget) {
+      const ease = Math.min(1, dt * 6);
+      renderer.camera.x += (cameraTarget.x - renderer.camera.x) * ease;
+      renderer.camera.y += (cameraTarget.y - renderer.camera.y) * ease;
+      renderer.camera.zoom += (cameraTarget.zoom - renderer.camera.zoom) * ease;
+      if (
+        Math.abs(cameraTarget.x - renderer.camera.x) < 0.6 &&
+        Math.abs(cameraTarget.y - renderer.camera.y) < 0.6 &&
+        Math.abs(cameraTarget.zoom - renderer.camera.zoom) < 0.005
+      ) {
+        renderer.camera.x = cameraTarget.x;
+        renderer.camera.y = cameraTarget.y;
+        renderer.camera.zoom = cameraTarget.zoom;
+        cameraTarget = null;
+      }
+    }
+
     world.step(dt);
     renderer.render();
-    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity(), world.networkResonance);
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {

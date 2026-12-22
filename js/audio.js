@@ -33,12 +33,14 @@ class AetherAudio {
     return this.enabled;
   }
 
-  updateAtmosphere(daylight, rainIntensity = 0) {
+  updateAtmosphere(daylight, rainIntensity = 0, resonance = false) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
-    if (now - this.lastChimeTime > 3.0 && Math.random() < 0.012 + rainIntensity * 0.01) {
+    const prob = 0.012 + rainIntensity * 0.01 + (resonance ? 0.008 : 0);
+    if (now - this.lastChimeTime > (resonance ? 2.4 : 3.0) && Math.random() < prob) {
       const freq = this.scale[Math.floor(Math.random() * this.scale.length)];
-      this.playNote(freq * (daylight > 0.45 ? 1 : 0.5), 0.07, 2.2);
+      const mult = daylight > 0.45 ? 1 : (resonance ? 1 : 0.5);
+      this.playNote(freq * mult, resonance ? 0.065 : 0.07, 2.3);
       this.lastChimeTime = now;
     }
     if (now - this.lastWhaleTime > 12.0 && Math.random() < 0.004) {
@@ -47,12 +49,12 @@ class AetherAudio {
     }
   }
 
-  playNote(freq, vol = 0.1, dur = 1.8) {
+  playNote(freq, vol = 0.1, dur = 1.8, type = "sine", delay = 0) {
     if (!this.ctx || !this.enabled) return;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = "sine";
+    osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(vol, now + 0.08);
@@ -89,6 +91,27 @@ class AetherAudio {
     this.playNote(293.66, 0.14, 2.8);
     this.playNote(440.0, 0.1, 2.8);
     this.playNote(587.33, 0.07, 2.4);
+  }
+
+  playRuinChargeTone(ratio = 0.5) {
+    const base = 329.63 + Math.max(0, Math.min(1, ratio)) * 260;
+    this.playNote(base, 0.08, 1.4, "triangle");
+    this.playNote(base * 1.5, 0.04, 1.8, "sine", 0.06);
+  }
+
+  playRuinAwakenChord() {
+    const notes = [293.66, 369.99, 440.0, 493.88, 587.33, 739.99];
+    notes.forEach((f, idx) => {
+      this.playNote(f, 0.095 - idx * 0.008, 3.0, idx % 2 === 0 ? "sine" : "triangle", idx * 0.11);
+    });
+  }
+
+  playResonanceFanfare() {
+    const chord = [293.66, 440.0, 587.33, 739.99, 880.0, 1174.66];
+    chord.forEach((f, idx) => {
+      this.playNote(f, 0.1 - idx * 0.01, 4.2, "sine", idx * 0.14);
+    });
+    this.playWhaleSong();
   }
 
   playSeedPluck() {
