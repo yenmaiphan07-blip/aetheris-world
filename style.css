@@ -183,6 +183,7 @@ html, body {
 .dot.shard { background: var(--accent-rose); box-shadow: 0 0 8px var(--accent-rose); }
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
+.dot.obelisk { background: #ffe394; box-shadow: 0 0 9px #ffe394; }
 
 .controls-group {
   display: flex;

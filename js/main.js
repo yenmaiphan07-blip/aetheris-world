@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星碑苏醒 · 极光浮灯）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星碑苏醒 · 极光浮灯",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -40,7 +40,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星碑苏醒 · 极光浮灯");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -154,8 +154,16 @@
       }
       case "pulse": {
         if (continuous) return;
-        world.triggerTidePulse(pos.x, pos.y);
-        audio.playPulseChord();
+        const result = world.triggerTidePulse(pos.x, pos.y);
+        if (result && result.awakenedCount > 0) {
+          audio.playAwakenChord();
+          if (world.pendingSounds) world.pendingSounds = world.pendingSounds.filter((s) => s !== "awaken");
+        } else if (result && result.chargedCount > 0) {
+          audio.playPulseChord();
+          audio.playResonancePing();
+        } else {
+          audio.playPulseChord();
+        }
         break;
       }
     }
@@ -326,11 +334,12 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古星碑、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。使用「星潮脉动」可唤醒星碑。</div>`;
       return;
     }
 
     const typeLabels = {
+      obelisk: ent.awakened ? "觉醒星碑" : "沉睡星碑",
       whale: "深海巨兽",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
@@ -341,18 +350,25 @@
     const pct =
       ent.type === "settlement"
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
-        : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
+        : ent.type === "obelisk"
+          ? Math.max(0, Math.min(100, ent.resonance || 0))
+          : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
-        : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
+        : ent.type === "obelisk"
+          ? `星辉共鸣：${Math.floor(ent.resonance || 0)} / 100`
+          : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
+    const awakeCount = world.obelisks ? world.obelisks.filter((o) => o.awakened).length : 0;
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
-        : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+        : ent.type === "obelisk"
+          ? `状态：${ent.state || "沉睡中"} · 地貌：${biome}${ent.awakened ? ` · 已连星脉 ${Math.max(0, awakeCount - 1)}` : ""}`
+          : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
     box.innerHTML = `
       <div class="inspector-header">
@@ -410,6 +426,9 @@
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    const totalOb = world.obelisks ? world.obelisks.length : 0;
+    const awakeOb = world.obelisks ? world.obelisks.filter((o) => o.awakened).length : 0;
+    setText("stat-obelisk", world.constellationActive ? `${awakeOb}/${totalOb} ✦` : `${awakeOb}/${totalOb}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -442,6 +461,13 @@
     lastTime = now;
 
     world.step(dt);
+    if (world.pendingSounds && world.pendingSounds.length > 0) {
+      const sounds = world.pendingSounds.splice(0, world.pendingSounds.length);
+      for (const s of sounds) {
+        if (s === "awaken") audio.playAwakenChord();
+        else if (s === "lantern") audio.playLanternChime();
+      }
+    }
     renderer.render();
     audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
 
