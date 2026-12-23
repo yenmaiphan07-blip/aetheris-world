@@ -131,6 +131,50 @@ class AetherAudio {
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
   }
+
+  playAirshipLaunch() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(329.63, now);
+    osc.frequency.exponentialRampToValueAtTime(493.88, now + 0.55);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.08, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 1.15);
+    this.playNote(659.25, 0.05, 1.4);
+  }
+
+  playTradeArrival() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(587.33, 0.05, 0.9);
+    setTimeout(() => {
+      this.playNote(739.99, 0.045, 1.2);
+    }, 110);
+  }
+
+  playFestivalChime() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [329.63, 392.0, 493.88, 587.33, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.085 - idx * 0.008, 2.8);
+      }, idx * 120);
+    });
+  }
+
+  playCameraShutter() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(880.0, 0.06, 0.25);
+    setTimeout(() => {
+      this.playNote(1174.66, 0.045, 0.6);
+    }, 70);
+  }
 }
 
 window.AetherAudio = AetherAudio;

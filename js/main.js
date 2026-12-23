@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨神谕 · 遗迹觉醒）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 光帆通商 · 浮空航纪）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.2.0",
-    eraNumber: 2,
-    eraName: "星陨神谕 · 遗迹觉醒",
+    version: "1.3.0",
+    eraNumber: 3,
+    eraName: "光帆通商 · 浮空航纪",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -62,7 +62,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "星陨神谕 · 遗迹觉醒");
+  setText("era-name-text", cfg.eraName || "光帆通商 · 浮空航纪");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -168,6 +168,13 @@
         audio.playChime(369.99, 0.09, 1.2);
         break;
       }
+      case "airship": {
+        if (continuous) return;
+        world.dispatchAirshipAt(pos.x, pos.y);
+        processPendingEvents();
+        updateHUD();
+        break;
+      }
       case "rain": {
         if (continuous) return;
         world.summonRain(pos.x, pos.y, 120, 14);
@@ -183,7 +190,7 @@
     }
   }
 
-  // 指针交互：右键/中键任意工具平移，左键在观察模式下拖拽平移、点击检视，其他工具直接施法
+  // 指针交互：右键/中键任意工具平移，左键在观察模式下拖拽平移、点击检视，双击任意目标开启平滑随行视角
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -205,6 +212,9 @@
     const dy = e.clientY - lastPointer.y;
     if (isPanning) {
       dragDistance += Math.hypot(dx, dy);
+      if (dragDistance > 6 && renderer.followEntity) {
+        renderer.followEntity = null;
+      }
       renderer.camera.x += dx / renderer.camera.zoom;
       renderer.camera.y += dy / renderer.camera.zoom;
       lastPointer = { x: e.clientX, y: e.clientY };
@@ -220,6 +230,28 @@
     }
     isPanning = false;
     isPainting = false;
+  });
+
+  canvas.addEventListener("dblclick", (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    const hitRadius = Math.max(26, 44 / renderer.camera.zoom);
+    const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
+    if (hit) {
+      world.selectedEntity = hit;
+      if (renderer.followEntity === hit) {
+        renderer.followEntity = null;
+        showEventToast("👁️ 已解除随行视角", "可自由拖拽与缩放群岛");
+      } else {
+        renderer.followEntity = hit;
+        if (renderer.camera.zoom < 1.35) renderer.camera.zoom = 1.45;
+        showEventToast(`🎥 正在随行 · ${hit.name}`, "拖拽画布或再次双击即可解除跟随");
+        audio.playSeedPluck();
+      }
+    } else if (renderer.followEntity) {
+      renderer.followEntity = null;
+      showEventToast("👁️ 已解除随行视角", "可自由拖拽与缩放群岛");
+    }
+    updateInspectorUI();
   });
 
   // 滚轮缩放视角
@@ -284,6 +316,38 @@
     });
   }
 
+  // 一键高清明信片快照绑定
+  const postcardBtn = byId("btn-postcard");
+  if (postcardBtn) {
+    postcardBtn.addEventListener("click", () => {
+      try {
+        const dataUrl = renderer.capturePostcard({
+          worldName: cfg.worldName || "汐光浮界 · Aetheris",
+          version: cfg.version,
+          eraNumber: cfg.eraNumber,
+          eraName: cfg.eraName,
+          dayCount: world.dayCount,
+          season: world.getSeasonName(),
+          phase: world.getPhaseName(),
+          seed: world.seed,
+          airships: (world.airships || []).length,
+          trades: world.totalTrades || 0
+        });
+        const link = document.createElement("a");
+        link.href = dataUrl;
+        link.download = `aetheris-era${cfg.eraNumber}-day${world.dayCount}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        audio.playCameraShutter();
+        showEventToast("📷 明信片快照已保存", `已导出第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}纪念画卷`);
+      } catch (err) {
+        console.error("Postcard capture failed:", err);
+        showEventToast("⚠️ 快照导出失败", "当前浏览器上下文限制了画布导出");
+      }
+    });
+  }
+
   // 侧边仪表盘折叠绑定
   const sidePanel = byId("side-panel");
   const togglePanelBtn = byId("btn-toggle-panel");
@@ -316,13 +380,14 @@
       fresh.timeScale = prevScale;
       fresh.paused = prevPaused;
       Object.assign(world, fresh);
+      renderer.followEntity = null;
       renderer.camera.x = 0;
       renderer.camera.y = 0;
       renderer.camera.zoom = 1;
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
-      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛与五座远古方尖碑正在成形");
+      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的群岛、三大文化派系与远古方尖碑正在成形");
       audio.playPulseChord();
       updateHUD();
     });
@@ -359,12 +424,13 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「星潮脉动」叩击方尖碑即可加速觉醒。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。双击任意目标可开启平滑随行巡游，用「星潮脉动」叩击方尖碑即可加速觉醒。</div>`;
       return;
     }
 
     const typeLabels = {
       whale: "深海巨兽",
+      airship: ent.isStarCargo ? "星陨商船" : "光帆飞艇",
       obelisk: ent.awake ? "已觉醒遗迹" : "沉睡遗迹",
       starCrystal: "星陨矿脉",
       wisp: "浮游汐灵",
@@ -378,6 +444,8 @@
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
         : ent.type === "obelisk"
         ? Math.max(0, Math.min(100, ent.resonance || 0))
+        : ent.type === "airship"
+        ? Math.max(0, Math.min(100, (ent.progress || 0) * 100))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
@@ -385,6 +453,8 @@
         ? `光晶储备：${Math.floor(ent.lightStored)}`
         : ent.type === "obelisk"
         ? (ent.awake ? "古老赐福生效中" : `星穹共鸣度：${Math.floor(ent.resonance || 0)}%`)
+        : ent.type === "airship"
+        ? `航程进度：${ent.originName || ""} → ${ent.destName || ""}`
         : ent.type === "starCrystal"
         ? `星陨余能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
@@ -392,28 +462,38 @@
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
-        ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
+        ? `地貌：${biome} · 贸易 ${ent.tradesCompleted || 0} 次 · 存续 ${Math.floor(ent.age || 0)} 秒`
+        : ent.type === "airship"
+        ? `状态：${ent.state || "跨海巡航"} · 已往返 ${ent.voyages || 0} 航次`
         : ent.type === "obelisk"
         ? `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`
         : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
-    const blessingHtml =
+    const extraChipHtml =
       ent.type === "obelisk" && ent.blessing
         ? `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`
+        : ent.type === "settlement" && ent.faction
+        ? `<div class="faction-chip" style="border-color:${ent.faction.color};color:${ent.faction.color}">◆ ${ent.faction.name} · 特产：${ent.specialty || "光晶"}${ent.starStock > 0 ? ` · 星陨×${ent.starStock}` : ""}</div>`
+        : ent.type === "airship" && ent.faction
+        ? `<div class="faction-chip" style="border-color:${ent.faction.color};color:${ent.faction.color}">◆ ${ent.faction.name} · 载货：${ent.specialty} (${Math.round(ent.cargo || 0)} 光晶)</div>`
         : "";
 
     const barStyle =
       ent.type === "obelisk" && ent.blessing
         ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.blessing.color}, #fff4c8)`
+        : (ent.type === "airship" || ent.type === "settlement") && ent.faction
+        ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.faction.color}, #fff0b8)`
         : `width:${pct.toFixed(1)}%`;
+
+    const followBadge = renderer.followEntity === ent ? `<span class="follow-badge">🎥 随行中</span>` : "";
 
     box.innerHTML = `
       <div class="inspector-header">
-        <span class="inspector-name">${ent.name}</span>
+        <span class="inspector-name">${ent.name}${followBadge}</span>
         <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
       </div>
       <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
-      ${blessingHtml}
+      ${extraChipHtml}
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
         <span>${barLabel}</span>
         <span>${Math.floor(pct)}%</span>
@@ -440,6 +520,18 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "meteor_impact") {
         audio.playMeteorWhoosh();
+      } else if (evt.type === "airship_launch") {
+        audio.playAirshipLaunch();
+        if (evt.title) showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "airship_boost") {
+        audio.playAirshipLaunch();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "airship_arrive") {
+        audio.playTradeArrival();
+        if (!evt.quiet && evt.title) showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "festival_start") {
+        audio.playFestivalChime();
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -477,11 +569,13 @@
   let lastTopText = "";
 
   function updateHUD() {
-    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}`);
+    const festSuffix = world.isFestivalActive() ? " · 光灯节" : "";
+    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}${festSuffix}`);
     setText("stat-flora", world.flora.length);
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
+    setText("stat-airship", (world.airships || []).length);
     setText("stat-whale", world.whales.length);
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
