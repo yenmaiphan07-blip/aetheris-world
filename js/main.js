@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨遗迹 · 双星日食）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星陨遗迹 · 双星日食",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -40,7 +40,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星陨遗迹 · 双星日食");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -87,7 +87,7 @@
   }
   renderEvolutionModal();
 
-  // 响应式尺寸调整（初始化时必须立即调用以匹配视口分辨率）
+  // 响应式尺寸调整
   function handleResize() {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
@@ -158,6 +158,23 @@
         audio.playPulseChord();
         break;
       }
+      case "meteor": {
+        if (continuous) return;
+        world.summonMeteor(pos.x, pos.y, true);
+        break;
+      }
+    }
+  }
+
+  // 消费模拟引擎产出的音效事件队列（保持 simulation.js 纯净零耦合）
+  function processAudioEvents() {
+    const events = world.drainAudioEvents();
+    for (const kind of events) {
+      if (kind === "meteor" && audio.playMeteorWhoosh) audio.playMeteorWhoosh();
+      else if (kind === "impact" && audio.playStarImpact) audio.playStarImpact();
+      else if (kind === "obelisk" && audio.playObeliskAwaken) audio.playObeliskAwaken();
+      else if (kind === "eclipse" && audio.playEclipseTone) audio.playEclipseTone();
+      else if (kind === "convergence" && audio.playConvergenceChord) audio.playConvergenceChord();
     }
   }
 
@@ -252,6 +269,15 @@
     });
   }
 
+  // 双星日食奇观按钮绑定
+  const eclipseBtn = byId("btn-eclipse");
+  if (eclipseBtn) {
+    eclipseBtn.addEventListener("click", () => {
+      world.triggerEclipse();
+      updateHUD();
+    });
+  }
+
   // 侧边仪表盘折叠绑定
   const sidePanel = byId("side-panel");
   const togglePanelBtn = byId("btn-toggle-panel");
@@ -317,6 +343,10 @@
       } else if (hudLayer && hudLayer.classList.contains("zen-mode")) {
         hudLayer.classList.remove("zen-mode");
       }
+    } else if (e.key === "r" || e.key === "R") {
+      renderer.camera.x = 0;
+      renderer.camera.y = 0;
+      renderer.camera.zoom = 1;
     }
   });
 
@@ -326,12 +356,14 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼、微民或聚落以倾听其脉动。滚轮缩放、拖拽平移，按 R 键复位视角。</div>`;
       return;
     }
 
     const typeLabels = {
       whale: "深海巨兽",
+      obelisk: ent.awakened ? "已觉醒遗迹" : "远古遗迹",
+      starshard: "星陨矿脉",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
@@ -341,18 +373,24 @@
     const pct =
       ent.type === "settlement"
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
-        : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
+        : ent.type === "obelisk"
+          ? Math.max(0, Math.min(100, (ent.progress / (ent.maxProgress || 100)) * 100))
+          : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
-        : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
+        : ent.type === "obelisk"
+          ? `灵脉共鸣：${Math.floor(ent.progress)} / ${ent.maxProgress || 100}`
+          : ent.type === "starshard"
+            ? `星核余辉：${Math.floor(ent.energy)} / ${ent.maxEnergy || 180}`
+            : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
-        : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+        : `状态：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
     box.innerHTML = `
       <div class="inspector-header">
@@ -404,12 +442,21 @@
   let lastTopText = "";
 
   function updateHUD() {
-    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}`);
+    const evtLabel = world.getCelestialEventLabel ? world.getCelestialEventLabel() : "";
+    const daySuffix = evtLabel ? ` · ✦${evtLabel}` : "";
+    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}${daySuffix}`);
     setText("stat-flora", world.flora.length);
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    setText("stat-obelisk", `${world.getAwakenedObeliskCount()}/${world.obelisks.length}`);
+
+    if (eclipseBtn) {
+      const isEclipse = Boolean(world.eclipse && world.eclipse.active);
+      eclipseBtn.classList.toggle("active", isEclipse);
+      eclipseBtn.textContent = isEclipse ? "🌠 流星雨" : "🌘 日食";
+    }
 
     updateInspectorUI();
     drawSparklines();
@@ -442,8 +489,14 @@
     lastTime = now;
 
     world.step(dt);
+    processAudioEvents();
     renderer.render();
-    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    audio.updateAtmosphere(
+      world.getDaylight(),
+      world.getRainIntensity(),
+      world.season,
+      world.eclipse ? world.eclipse.intensity : 0
+    );
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {
