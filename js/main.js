@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨神谕 · 遗迹觉醒）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 云帆商脉 · 汐光航纪）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.2.0",
-    eraNumber: 2,
-    eraName: "星陨神谕 · 遗迹觉醒",
+    version: "1.3.0",
+    eraNumber: 3,
+    eraName: "云帆商脉 · 汐光航纪",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -62,7 +62,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "星陨神谕 · 遗迹觉醒");
+  setText("era-name-text", cfg.eraName || "云帆商脉 · 汐光航纪");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -274,6 +274,16 @@
     });
   }
 
+  // 跨岛光灯节启幕按钮
+  const festivalBtn = byId("btn-festival");
+  if (festivalBtn) {
+    festivalBtn.addEventListener("click", () => {
+      world.triggerFestival();
+      processPendingEvents();
+      updateHUD();
+    });
+  }
+
   // 音景开关绑定
   const audioBtn = byId("btn-audio");
   if (audioBtn) {
@@ -322,7 +332,7 @@
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
-      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛与五座远古方尖碑正在成形");
+      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛、派系商路与光帆飞艇正在成形");
       audio.playPulseChord();
       updateHUD();
     });
@@ -359,7 +369,7 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「星潮脉动」叩击方尖碑即可加速觉醒。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、派系聚落、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影或微民。用「星潮脉动」可唤醒碑体并为飞艇赐予顺风加速。</div>`;
       return;
     }
 
@@ -367,6 +377,7 @@
       whale: "深海巨兽",
       obelisk: ent.awake ? "已觉醒遗迹" : "沉睡遗迹",
       starCrystal: "星陨矿脉",
+      airship: (world.festivalFactor || 0) > 0.2 ? "祭典光帆" : "光帆飞艇",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
@@ -378,13 +389,17 @@
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
         : ent.type === "obelisk"
         ? Math.max(0, Math.min(100, ent.resonance || 0))
+        : ent.type === "airship"
+        ? Math.max(0, Math.min(100, (ent.progress || 0) * 100))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
       ent.type === "settlement"
-        ? `光晶储备：${Math.floor(ent.lightStored)}`
+        ? `光晶储备：${Math.floor(ent.lightStored)} · 贸易 ${ent.tradeCount || 0} 次`
         : ent.type === "obelisk"
         ? (ent.awake ? "古老赐福生效中" : `星穹共鸣度：${Math.floor(ent.resonance || 0)}%`)
+        : ent.type === "airship"
+        ? `航程：${ent.fromName || "起点"} → ${ent.toName || "终点"}`
         : ent.type === "starCrystal"
         ? `星陨余能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
@@ -392,19 +407,29 @@
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
-        ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
+        ? `地貌：${biome} · 航线 ${ent.routesCount || 0} 条 · 存续 ${Math.floor(ent.age || 0)} 秒`
+        : ent.type === "airship"
+        ? `状态：${ent.state || "跨海巡航"} · 完航 ${ent.tripsCompleted || 0} 趟`
         : ent.type === "obelisk"
         ? `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`
         : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
-    const blessingHtml =
-      ent.type === "obelisk" && ent.blessing
-        ? `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`
-        : "";
+    let blessingHtml = "";
+    if (ent.type === "obelisk" && ent.blessing) {
+      blessingHtml = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`;
+    } else if (ent.type === "settlement" && ent.faction) {
+      blessingHtml = `<div class="blessing-chip" style="border-color:${ent.faction.color};color:${ent.faction.color}">${ent.faction.emblem} ${ent.faction.label} · 特产「${ent.faction.specialty}」 · ${ent.faction.perk}</div>`;
+    } else if (ent.type === "airship") {
+      const cargoColor = ent.cargoRare ? "#ffe49c" : (ent.faction?.color || "#ffbe6b");
+      const boostText = (ent.boostTimer || 0) > 0 ? " · 顺风加速中" : "";
+      blessingHtml = `<div class="blessing-chip" style="border-color:${cargoColor};color:${cargoColor}">📦 载货：${ent.cargo || "光晶"} (+${ent.cargoValue || 14} 光晶)${boostText}</div>`;
+    }
 
     const barStyle =
       ent.type === "obelisk" && ent.blessing
         ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.blessing.color}, #fff4c8)`
+        : (ent.type === "settlement" || ent.type === "airship") && ent.faction
+        ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.faction.color}, #fff4c8)`
         : `width:${pct.toFixed(1)}%`;
 
     box.innerHTML = `
@@ -440,6 +465,14 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "meteor_impact") {
         audio.playMeteorWhoosh();
+      } else if (evt.type === "festival_start") {
+        audio.playFestivalChime();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "route_opened" || evt.type === "airship_launched") {
+        audio.playAirshipBell();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "trade_complete") {
+        audio.playAirshipBell();
       }
     }
   }
@@ -477,15 +510,18 @@
   let lastTopText = "";
 
   function updateHUD() {
-    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}`);
+    const festSuffix = world.festival ? " · 🏮光灯祭" : "";
+    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}${festSuffix}`);
     setText("stat-flora", world.flora.length);
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
+    setText("stat-airship", (world.airships || []).length);
     setText("stat-whale", world.whales.length);
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
     setText("stat-obelisk", `${awakeOb}/${totalOb}`);
+    if (festivalBtn) festivalBtn.classList.toggle("festival-active", !!world.festival);
 
     updateInspectorUI();
     drawSparklines();
