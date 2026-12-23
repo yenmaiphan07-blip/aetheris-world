@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星碑觉醒 · 遗迹回响）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星碑觉醒 · 遗迹回响",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -36,11 +36,32 @@
   let dragDistance = 0;
   let lastPointer = { x: 0, y: 0 };
   let lastPaintTime = 0;
+  let lastInspectorKey = "";
+  let toastTimeout = null;
+
+  function showEventToast(title, subtitle) {
+    const toast = byId("event-toast");
+    if (!toast) return;
+    toast.innerHTML = "";
+    const titleEl = document.createElement("div");
+    titleEl.className = "event-toast-title";
+    titleEl.textContent = title || "";
+    const subEl = document.createElement("div");
+    subEl.className = "event-toast-sub";
+    subEl.textContent = subtitle || "";
+    toast.appendChild(titleEl);
+    if (subtitle) toast.appendChild(subEl);
+    toast.classList.add("visible");
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      toast.classList.remove("visible");
+    }, 5200);
+  }
 
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星碑觉醒 · 遗迹回响");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -211,6 +232,22 @@
     { passive: false }
   );
 
+  // 双击居中聚焦生灵、城邦或远古星碑
+  canvas.addEventListener("dblclick", (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    const hitRadius = Math.max(28, 44 / renderer.camera.zoom);
+    const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
+    if (hit) {
+      world.selectedEntity = hit;
+      renderer.camera.x = window.innerWidth / 2 - hit.x;
+      renderer.camera.y = window.innerHeight / 2 - hit.y;
+      renderer.camera.zoom = Math.max(renderer.camera.zoom, 1.45);
+      lastInspectorKey = "";
+      updateInspectorUI();
+      audio.playSeedPluck();
+    }
+  });
+
   // 工具栏绑定
   const toolButtons = document.querySelectorAll(".tool-btn");
   toolButtons.forEach((btn) => {
@@ -289,9 +326,28 @@
       renderer.camera.zoom = 1;
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
+      lastInspectorKey = "";
+      const toast = byId("event-toast");
+      if (toast) toast.classList.remove("visible");
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
       audio.playPulseChord();
       updateHUD();
+    });
+  }
+
+  // 检视面板交互事件委托（点击按钮觉醒沉眠星碑）
+  const inspectorBox = byId("inspector-content");
+  if (inspectorBox) {
+    inspectorBox.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === "awaken-obelisk" && world.selectedEntity && world.selectedEntity.type === "obelisk") {
+        world.awakenObelisk(world.selectedEntity, "造物主注视");
+        lastInspectorKey = "";
+        processWorldEvents();
+        updateHUD();
+      }
     });
   }
 
@@ -320,13 +376,16 @@
     }
   });
 
-  // 更新生灵检视面板
+  // 更新生灵与远古星碑检视面板（结构未变时仅刷新数值，避免打断按钮点击）
   function updateInspectorUI() {
     const box = byId("inspector-content");
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      if (lastInspectorKey !== "empty") {
+        lastInspectorKey = "empty";
+        box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古星碑、沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移，双击可居中聚焦。</div>`;
+      }
       return;
     }
 
@@ -335,40 +394,122 @@
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
+      obelisk: ent.awake ? "已觉醒星碑" : "沉眠星碑",
       settlement: `第 ${ent.tier} 阶聚落`
     };
 
     const pct =
       ent.type === "settlement"
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
+        : ent.type === "obelisk"
+        ? Math.max(0, Math.min(100, ent.resonance || 0))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
+        : ent.type === "obelisk"
+        ? `星潮共鸣：${Math.floor(ent.resonance || 0)} / 100`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
+        : ent.type === "obelisk"
+        ? `祝福：${ent.blessing} · 地貌：${biome}`
         : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
-    box.innerHTML = `
-      <div class="inspector-header">
-        <span class="inspector-name">${ent.name}</span>
-        <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
-      </div>
-      <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
-        <span>${barLabel}</span>
-        <span>${Math.floor(pct)}%</span>
-      </div>
-      <div class="energy-bar-track">
-        <div class="energy-bar-fill" style="width:${pct.toFixed(1)}%"></div>
-      </div>
-      <div class="whisper">“${ent.whisper || "……"}”</div>
-    `;
+    const structuralKey = `${ent.id}:${ent.type}:${ent.type === "obelisk" ? ent.awake : ent.tier || 0}`;
+    if (lastInspectorKey !== structuralKey) {
+      lastInspectorKey = structuralKey;
+      box.innerHTML = "";
+
+      const header = document.createElement("div");
+      header.className = "inspector-header";
+      const nameEl = document.createElement("span");
+      nameEl.className = "inspector-name";
+      nameEl.textContent = ent.name;
+      const tagEl = document.createElement("span");
+      tagEl.className = "inspector-tag";
+      tagEl.textContent = typeLabels[ent.type] || ent.type;
+      header.appendChild(nameEl);
+      header.appendChild(tagEl);
+
+      const statusEl = document.createElement("div");
+      statusEl.dataset.role = "status";
+      statusEl.style.cssText = "color:var(--text-secondary);font-size:11.5px";
+      statusEl.textContent = statusLine;
+
+      const metaRow = document.createElement("div");
+      metaRow.style.cssText = "display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px";
+      const labelEl = document.createElement("span");
+      labelEl.dataset.role = "bar-label";
+      labelEl.textContent = barLabel;
+      const pctEl = document.createElement("span");
+      pctEl.dataset.role = "pct";
+      pctEl.textContent = `${Math.floor(pct)}%`;
+      metaRow.appendChild(labelEl);
+      metaRow.appendChild(pctEl);
+
+      const track = document.createElement("div");
+      track.className = "energy-bar-track";
+      const fill = document.createElement("div");
+      fill.className = "energy-bar-fill";
+      fill.dataset.role = "bar-fill";
+      fill.style.width = `${pct.toFixed(1)}%`;
+      if (ent.type === "obelisk") {
+        fill.style.background = `linear-gradient(90deg, hsla(${ent.hue}, 86%, 62%, 1), hsla(${(ent.hue + 38) % 360}, 92%, 74%, 1))`;
+      }
+      track.appendChild(fill);
+
+      const whisperEl = document.createElement("div");
+      whisperEl.className = "whisper";
+      whisperEl.dataset.role = "whisper";
+      whisperEl.textContent = `“${ent.whisper || "……"}”`;
+
+      box.appendChild(header);
+      box.appendChild(statusEl);
+      box.appendChild(metaRow);
+      box.appendChild(track);
+      box.appendChild(whisperEl);
+
+      if (ent.type === "obelisk") {
+        if (ent.awake) {
+          const verseBox = document.createElement("div");
+          verseBox.className = "verse-box";
+          const vLabel = document.createElement("span");
+          vLabel.className = "verse-label";
+          vLabel.textContent = `远古铭文 · 觉醒于${ent.awakenedBy || "星潮共鸣"}`;
+          const vText = document.createElement("div");
+          vText.textContent = `“${ent.verse}”`;
+          verseBox.appendChild(vLabel);
+          verseBox.appendChild(vText);
+          box.appendChild(verseBox);
+        } else {
+          const descEl = document.createElement("div");
+          descEl.style.cssText = "font-size:11px;color:var(--text-muted);margin-top:6px";
+          descEl.textContent = `觉醒祝福：${ent.blessingDesc}`;
+          const btn = document.createElement("button");
+          btn.className = "btn inspector-action-btn";
+          btn.dataset.action = "awaken-obelisk";
+          btn.textContent = "✨ 注入星潮觉醒";
+          box.appendChild(descEl);
+          box.appendChild(btn);
+        }
+      }
+    } else {
+      const statusEl = box.querySelector('[data-role="status"]');
+      const labelEl = box.querySelector('[data-role="bar-label"]');
+      const pctEl = box.querySelector('[data-role="pct"]');
+      const fill = box.querySelector('[data-role="bar-fill"]');
+      const whisperEl = box.querySelector('[data-role="whisper"]');
+      if (statusEl) statusEl.textContent = statusLine;
+      if (labelEl) labelEl.textContent = barLabel;
+      if (pctEl) pctEl.textContent = `${Math.floor(pct)}%`;
+      if (fill) fill.style.width = `${pct.toFixed(1)}%`;
+      if (whisperEl) whisperEl.textContent = `“${ent.whisper || "……"}”`;
+    }
   }
 
   // 绘制实时生态种群曲线
@@ -399,6 +540,23 @@
     }
   }
 
+  // 消费模拟引擎发出的音景与奇观提示事件
+  function processWorldEvents() {
+    if (!world.pendingEvents || world.pendingEvents.length === 0) return;
+    while (world.pendingEvents.length > 0) {
+      const ev = world.pendingEvents.shift();
+      if (ev.kind === "obelisk-charge") {
+        audio.playResonanceHum();
+      } else if (ev.kind === "obelisk-awaken") {
+        audio.playObeliskAwaken(ev.hue);
+        showEventToast(ev.title, ev.subtitle);
+      } else if (ev.kind === "constellation") {
+        audio.playConstellationChord();
+        showEventToast(ev.title, ev.subtitle);
+      }
+    }
+  }
+
   let uiTimer = 0;
   let lastChronicleLen = -1;
   let lastTopText = "";
@@ -410,6 +568,7 @@
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    setText("stat-obelisk", `${world.getAwakenedObeliskCount()}/${world.obelisks.length}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -442,6 +601,7 @@
     lastTime = now;
 
     world.step(dt);
+    processWorldEvents();
     renderer.render();
     audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
 
