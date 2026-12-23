@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨神谕 · 遗迹觉醒）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 云帆商路 · 万岛通航）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.2.0",
-    eraNumber: 2,
-    eraName: "星陨神谕 · 遗迹觉醒",
+    version: "1.3.0",
+    eraNumber: 3,
+    eraName: "云帆商路 · 万岛通航",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -37,6 +37,7 @@
   let lastPointer = { x: 0, y: 0 };
   let lastPaintTime = 0;
   let toastTimer = null;
+  let followEntity = null;
 
   function showEventToast(title, subtitle = "") {
     const toast = byId("event-toast");
@@ -180,10 +181,22 @@
         audio.playPulseChord();
         break;
       }
+      case "airship": {
+        if (continuous) return;
+        const launched = world.dispatchAirshipFromPoint(pos.x, pos.y);
+        if (launched) {
+          world.selectedEntity = launched;
+          updateInspectorUI();
+          processPendingEvents();
+        } else {
+          audio.playChime(329.63, 0.08, 1.2);
+        }
+        break;
+      }
     }
   }
 
-  // 指针交互：右键/中键任意工具平移，左键在观察模式下拖拽平移、点击检视，其他工具直接施法
+  // 指针交互：右键/中键任意工具平移，左键在观察模式下拖拽平移、点击检视，双击跟随目标或复位视角
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   canvas.addEventListener("pointerdown", (e) => {
@@ -205,6 +218,7 @@
     const dy = e.clientY - lastPointer.y;
     if (isPanning) {
       dragDistance += Math.hypot(dx, dy);
+      if (dragDistance > 4) followEntity = null;
       renderer.camera.x += dx / renderer.camera.zoom;
       renderer.camera.y += dy / renderer.camera.zoom;
       lastPointer = { x: e.clientX, y: e.clientY };
@@ -220,6 +234,26 @@
     }
     isPanning = false;
     isPainting = false;
+  });
+
+  canvas.addEventListener("dblclick", (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    const hitRadius = Math.max(26, 44 / renderer.camera.zoom);
+    const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
+    if (hit) {
+      world.selectedEntity = hit;
+      followEntity = hit;
+      if (renderer.camera.zoom < 1.25) renderer.camera.zoom = 1.35;
+      updateInspectorUI();
+      showEventToast(`🧭 视角跟随 · ${hit.name}`, "拖拽画布或按 Esc 解除锁定");
+      audio.playSeedPluck();
+    } else {
+      followEntity = null;
+      renderer.camera.x = 0;
+      renderer.camera.y = 0;
+      renderer.camera.zoom = 1;
+      showEventToast("🧭 视角已复位", "已回归群岛全景视野");
+    }
   });
 
   // 滚轮缩放视角
@@ -316,13 +350,14 @@
       fresh.timeScale = prevScale;
       fresh.paused = prevPaused;
       Object.assign(world, fresh);
+      followEntity = null;
       renderer.camera.x = 0;
       renderer.camera.y = 0;
       renderer.camera.zoom = 1;
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
-      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛与五座远古方尖碑正在成形");
+      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛、远古遗迹与云帆航线正在成形");
       audio.playPulseChord();
       updateHUD();
     });
@@ -349,6 +384,9 @@
         evoModal.classList.remove("open");
       } else if (hudLayer && hudLayer.classList.contains("zen-mode")) {
         hudLayer.classList.remove("zen-mode");
+      } else if (followEntity) {
+        followEntity = null;
+        showEventToast("🧭 已解除视角跟随", "可自由缩放或双击其他目标");
       }
     }
   });
@@ -359,7 +397,7 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「星潮脉动」叩击方尖碑即可加速觉醒。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。双击任意目标可平滑跟随漫游。</div>`;
       return;
     }
 
@@ -367,6 +405,7 @@
       whale: "深海巨兽",
       obelisk: ent.awake ? "已觉醒遗迹" : "沉睡遗迹",
       starCrystal: "星陨矿脉",
+      airship: ent.shipClass || "光帆飞艇",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
@@ -378,6 +417,8 @@
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
         : ent.type === "obelisk"
         ? Math.max(0, Math.min(100, ent.resonance || 0))
+        : ent.type === "airship"
+        ? Math.max(0, Math.min(100, (ent.progress || 0) * 100))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
@@ -385,31 +426,43 @@
         ? `光晶储备：${Math.floor(ent.lightStored)}`
         : ent.type === "obelisk"
         ? (ent.awake ? "古老赐福生效中" : `星穹共鸣度：${Math.floor(ent.resonance || 0)}%`)
+        : ent.type === "airship"
+        ? `航行进度 · 载重 ${ent.cargo || 0} 光晶`
         : ent.type === "starCrystal"
         ? `星陨余能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
+    const activeShipsFromPort =
+      ent.type === "settlement"
+        ? world.airships.filter((a) => a.fromId === ent.id || a.toId === ent.id).length
+        : 0;
     const statusLine =
       ent.type === "settlement"
-        ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
+        ? `特产：${ent.specialty || "光晶琥珀"} · 通航 ${ent.tradeCount || 0} 次（在途 ${activeShipsFromPort}）`
         : ent.type === "obelisk"
         ? `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`
+        : ent.type === "airship"
+        ? `航线：${ent.fromName} → ${ent.toName} · ${ent.state || "跨岛航行"}`
         : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
     const blessingHtml =
       ent.type === "obelisk" && ent.blessing
         ? `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`
+        : (ent.type === "settlement" || ent.type === "airship") && ent.faction
+        ? `<div class="blessing-chip" style="border-color:${ent.faction.color};color:${ent.faction.color}">⛵ ${ent.faction.label} · ${ent.type === "airship" ? `货物【${ent.specialty}】` : ent.faction.motto}</div>`
         : "";
 
     const barStyle =
       ent.type === "obelisk" && ent.blessing
         ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.blessing.color}, #fff4c8)`
+        : (ent.type === "airship" || ent.type === "settlement") && ent.faction
+        ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.faction.color}, #ffcf7c)`
         : `width:${pct.toFixed(1)}%`;
 
     box.innerHTML = `
       <div class="inspector-header">
-        <span class="inspector-name">${ent.name}</span>
+        <span class="inspector-name">${ent.name}${followEntity === ent ? " 🧭" : ""}</span>
         <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
       </div>
       <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
@@ -440,6 +493,18 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "meteor_impact") {
         audio.playMeteorWhoosh();
+      } else if (evt.type === "airship_launch") {
+        audio.playAirshipLaunch();
+        if (!evt.silentToast) showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "airship_dock") {
+        audio.playAirshipDock();
+        if (evt.isMilestone) showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "lantern_festival") {
+        audio.playFestivalChime();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "outpost_founded") {
+        audio.playObeliskAwaken();
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -486,6 +551,7 @@
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
     setText("stat-obelisk", `${awakeOb}/${totalOb}`);
+    setText("stat-airship", `${(world.airships || []).length} (${world.totalVoyages || 0}航)`);
 
     updateInspectorUI();
     drawSparklines();
@@ -519,6 +585,34 @@
 
     world.step(dt);
     processPendingEvents();
+
+    // 平滑视角跟随
+    if (followEntity) {
+      if (followEntity.docked && followEntity.dockedAt) {
+        followEntity = followEntity.dockedAt;
+      }
+      const pools = {
+        whale: world.whales,
+        obelisk: world.obelisks,
+        starCrystal: world.starCrystals,
+        airship: world.airships,
+        settlement: world.settlements,
+        kin: world.kin,
+        shardwing: world.shardwings,
+        wisp: world.wisps
+      };
+      const pool = pools[followEntity.type];
+      if (!pool || !pool.includes(followEntity)) {
+        followEntity = null;
+      } else {
+        const targetX = world.width / 2 - followEntity.x;
+        const targetY = world.height / 2 - followEntity.y;
+        const lerp = Math.min(1, dt * 6);
+        renderer.camera.x += (targetX - renderer.camera.x) * lerp;
+        renderer.camera.y += (targetY - renderer.camera.y) * lerp;
+      }
+    }
+
     renderer.render();
     audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
 
