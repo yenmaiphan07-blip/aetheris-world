@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 1 纪元 · 灵涌四季 · 沧溟歌者）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨天象 · 远古遗迹）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.1.0",
-    eraNumber: 1,
-    eraName: "灵涌四季 · 沧溟歌者",
+    version: "1.2.0",
+    eraNumber: 2,
+    eraName: "星陨天象 · 远古遗迹",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -40,7 +40,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "灵涌四季 · 沧溟歌者");
+  setText("era-name-text", cfg.eraName || "星陨天象 · 远古遗迹");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -158,6 +158,14 @@
         audio.playPulseChord();
         break;
       }
+      case "meteor": {
+        if (continuous) return;
+        world.summonMeteor(pos.x, pos.y, false);
+        const mIdx = world.pendingSounds.lastIndexOf("meteor");
+        if (mIdx !== -1) world.pendingSounds.splice(mIdx, 1);
+        audio.playMeteorWhoosh();
+        break;
+      }
     }
   }
 
@@ -211,8 +219,8 @@
     { passive: false }
   );
 
-  // 工具栏绑定
-  const toolButtons = document.querySelectorAll(".tool-btn");
+  // 工具栏绑定（仅绑定带 data-tool 的工具，避免触发类按钮清除当前工具状态）
+  const toolButtons = document.querySelectorAll(".tool-btn[data-tool]");
   toolButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       activeTool = btn.dataset.tool || "inspect";
@@ -221,6 +229,18 @@
       canvas.style.cursor = activeTool === "inspect" ? "grab" : "crosshair";
     });
   });
+
+  // 祈求双星日食奇观按钮
+  const eclipseBtn = byId("btn-eclipse");
+  if (eclipseBtn) {
+    eclipseBtn.addEventListener("click", () => {
+      world.triggerEclipse(24);
+      const eIdx = world.pendingSounds.lastIndexOf("eclipse");
+      if (eIdx !== -1) world.pendingSounds.splice(eIdx, 1);
+      audio.playEclipseChord();
+      updateHUD();
+    });
+  }
 
   // 时间流速与暂停绑定
   const speedButtons = document.querySelectorAll("[data-speed]");
@@ -289,6 +309,8 @@
       renderer.camera.zoom = 1;
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
+      lastChronicleLen = -1;
+      lastTopText = "";
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
       audio.playPulseChord();
       updateHUD();
@@ -326,12 +348,14 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的沧溟鲸灵、汐灵、晶翼掠影、筑光微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶矿、沧溟鲸灵、汐灵、晶翼、微民或聚落，倾听它们的生命脉动。滚轮缩放、拖拽可平移视角。</div>`;
       return;
     }
 
     const typeLabels = {
       whale: "深海巨兽",
+      obelisk: ent.awakened ? "已觉醒遗迹" : "沉睡方尖碑",
+      starfall: "稀有星陨矿",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
@@ -341,18 +365,31 @@
     const pct =
       ent.type === "settlement"
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
+        : ent.type === "obelisk"
+        ? Math.max(0, Math.min(100, ((ent.progress || 0) / (ent.maxProgress || 100)) * 100))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
+        : ent.type === "obelisk"
+        ? ent.awakened ? "星轨共鸣：已满盈" : `觉醒共鸣：${Math.floor(ent.progress || 0)} / 100`
+        : ent.type === "starfall"
+        ? `星辉储量：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 120}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
         ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
+        : ent.type === "obelisk"
+        ? `地貌：${biome} · ${ent.awakened ? ent.blessing : "可用星潮脉动、流星或微民唤醒"}`
         : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+
+    const verseBlock =
+      ent.type === "obelisk" && ent.awakened
+        ? `<div class="inspector-verse">✦ 碑铭：“${ent.verse}”</div>`
+        : "";
 
     box.innerHTML = `
       <div class="inspector-header">
@@ -367,6 +404,7 @@
       <div class="energy-bar-track">
         <div class="energy-bar-fill" style="width:${pct.toFixed(1)}%"></div>
       </div>
+      ${verseBlock}
       <div class="whisper">“${ent.whisper || "……"}”</div>
     `;
   }
@@ -404,12 +442,15 @@
   let lastTopText = "";
 
   function updateHUD() {
-    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}`);
+    const eventName = world.getCelestialEventName ? world.getCelestialEventName() : "";
+    const eventSuffix = eventName ? ` · ✦${eventName}` : "";
+    setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}${eventSuffix}`);
     setText("stat-flora", world.flora.length);
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
     setText("stat-whale", world.whales.length);
+    setText("stat-obelisk", `${world.getAwakenedObeliskCount()}/${world.obelisks.length}`);
 
     updateInspectorUI();
     drawSparklines();
@@ -435,6 +476,17 @@
     }
   }
 
+  function drainPendingSounds() {
+    if (!world.pendingSounds || world.pendingSounds.length === 0) return;
+    while (world.pendingSounds.length > 0) {
+      const kind = world.pendingSounds.shift();
+      if (kind === "meteor") audio.playMeteorWhoosh();
+      else if (kind === "obelisk") audio.playObeliskAwaken();
+      else if (kind === "eclipse") audio.playEclipseChord();
+      else if (kind === "resonance") audio.playResonanceChord();
+    }
+  }
+
   // 主循环
   let lastTime = performance.now();
   function loop(now) {
@@ -442,8 +494,9 @@
     lastTime = now;
 
     world.step(dt);
+    drainPendingSounds();
     renderer.render();
-    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
+    audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity(), world.eclipseStrength || 0);
 
     uiTimer += dt;
     if (uiTimer >= 0.35) {
