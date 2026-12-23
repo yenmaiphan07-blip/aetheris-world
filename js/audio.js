@@ -94,6 +94,43 @@ class AetherAudio {
   playSeedPluck() {
     this.playNote(739.99, 0.06, 0.45);
   }
+
+  playObeliskAwaken() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [293.66, 440.0, 587.33, 739.99, 880.0];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.11 - idx * 0.012, 3.2);
+      }, idx * 140);
+    });
+    this.playNote(146.83, 0.12, 4.2);
+  }
+
+  playMeteorWhoosh() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    const startFreq = 980 + Math.random() * 260;
+    osc.frequency.setValueAtTime(startFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.42);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.055, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.52);
+  }
+
+  playEclipseChime() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(146.83, 0.14, 5.2);
+    this.playNote(220.0, 0.1, 4.8);
+    this.playNote(329.63, 0.07, 4.2);
+    this.playNote(440.0, 0.055, 3.8);
+  }
 }
 
 window.AetherAudio = AetherAudio;
