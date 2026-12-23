@@ -131,6 +131,24 @@ class AetherAudio {
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
   }
+
+  playAirshipDepart() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [329.63, 493.88, 659.25];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.075 - idx * 0.012, 1.9);
+      }, idx * 110);
+    });
+  }
+
+  playTradeChime() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(587.33, 0.085, 1.5);
+    setTimeout(() => {
+      this.playNote(880.0, 0.055, 1.8);
+    }, 120);
+  }
 }
 
 window.AetherAudio = AetherAudio;
