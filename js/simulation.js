@@ -62,10 +62,49 @@ const SEASONS = ["萌芽季", "炽光季", "霜晶季", "星寂季"];
 const WHISPERS = {
   wisp: ["双日的潮汐正在呼唤远方的光孢……", "乘着青冥月的微风漂流真安心。", "刚才那阵灵雨的味道像碎裂的星尘。", "要离那些红色晶翼远一点才行。"],
   shardwing: ["高空的风流清晰地映出下方游弋的微光。", "双翼划过极光时，水晶会发出低鸣。", "巡视群岛是掠影一族古老的本能。", "今日的猎场比昨日更加丰饶。"],
-  kin: ["我们在高处筑起灯塔，这样双星就能看见我们。", "把今日的潮汐刻进光晶石碑里吧。", "听说海那边的岛屿也亮起了温暖的火光。", "每当极光垂落，长老便会讲述创世之夜的故事。"],
+  kin: ["我们在高处筑起灯塔，这样双星就能看见我们。", "把今日的潮汐刻进光晶石碑里吧。", "听说海那边的岛屿也亮起了温暖的火光。", "每当极光垂落，长老便会讲述创世之夜的故事。", "远古星碑上的符文，似乎正在等待潮汐的回声。"],
   settlement: ["穹顶晶塔正柔和地汇聚着潮汐灵能。", "广场上的光晶炉火昼夜不息，照亮归途。", "微民们正在观测青冥月的轨道偏角。"],
-  whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。"]
+  whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。", "沉睡的石碑记得我最初的歌声。"]
 };
+
+const ANCIENT_RELICS = [
+  {
+    name: "曦光曜碑",
+    constellation: "琥珀日冕座",
+    blessingName: "曜光恩泽",
+    hue: 40,
+    poem: "琥珀初燃之日，群岛自星海浮起，第一缕风学会了歌唱。",
+    dormantWhisper: "碑面残留着远古日冕的温热，等待潮汐脉冲唤醒。",
+    awakenedWhisper: "金辉沿石脉流淌，周边光孢随心跳同步绽放。"
+  },
+  {
+    name: "青冥潮碑",
+    constellation: "银澜弦月座",
+    blessingName: "潮生灵泉",
+    hue: 184,
+    poem: "青冥月影落入浅滩，潮汐把微光织成迁徙者的航路。",
+    dormantWhisper: "潮水轻拍碑座，微弱的青光在裂缝中若隐若现。",
+    awakenedWhisper: "浅海涌起清澈的星波，过往汐灵重获轻盈灵能。"
+  },
+  {
+    name: "沧溟歌碑",
+    constellation: "深渊巨鲸座",
+    blessingName: "穹海共鸣",
+    hue: 258,
+    poem: "深渊并非沉寂，巨鲸的低吟托举着每一座浮岛的梦境。",
+    dormantWhisper: "石芯深处藏着极低频的震颤，仿佛在呼应远海鲸歌。",
+    awakenedWhisper: "紫蓝星环徐徐旋转，与灵海深处的古兽遥相吟和。"
+  },
+  {
+    name: "织星穹碑",
+    constellation: "双星经纬座",
+    blessingName: "星阵辉耀",
+    hue: 328,
+    poem: "当四碑齐明，双星之弦重新拨响，微民将看见星海彼岸。",
+    dormantWhisper: "碑顶刻着四道交错星轨，似乎尚缺三处遥远回音。",
+    awakenedWhisper: "经纬光丝纵横苍穹，祈愿灯笼自群岛次第升起。"
+  }
+];
 
 class AetherisWorld {
   constructor(width, height, seed = 20261221) {
@@ -90,9 +129,13 @@ class AetherisWorld {
 
     this.flora = []; this.wisps = []; this.shardwings = [];
     this.kin = []; this.settlements = []; this.whales = [];
-    this.rainZones = []; this.raindrops = []; this.pulses = [];
+    this.relics = []; this.rainZones = []; this.raindrops = []; this.pulses = [];
     this.lanterns = []; this.stars = []; this.clouds = [];
     this.chronicles = []; this.history = [];
+    this.pendingAudioEvents = [];
+    this.constellationAligned = false;
+    this.convergenceTimer = 0;
+    this.lanternTimer = 0;
     this.historyTimer = 0; this.entityIdCounter = 1;
     this.selectedEntity = null;
 
@@ -100,8 +143,10 @@ class AetherisWorld {
     this.generateClouds();
     this.generateTerrain();
     this.seedInitialLife();
+    this.spawnInitialRelics();
     this.spawnWhale();
     this.addChronicle("创世纪开启：双星「琥珀阳」与「青冥月」照亮浮空群岛。", true);
+    this.addChronicle("星碑纪元降临：四座远古星辰遗迹在玄武峰与晶簇浅海现世，静待微民与星潮唤醒。", true);
   }
 
   resize(width, height) {
@@ -109,7 +154,7 @@ class AetherisWorld {
     this.width = width; this.height = height;
     const scalePos = (arr) => { for (const item of arr) { item.x *= sx; item.y *= sy; } };
     scalePos(this.flora); scalePos(this.wisps); scalePos(this.shardwings); scalePos(this.kin);
-    scalePos(this.settlements); scalePos(this.rainZones); scalePos(this.lanterns); scalePos(this.whales);
+    scalePos(this.settlements); scalePos(this.relics); scalePos(this.rainZones); scalePos(this.lanterns); scalePos(this.whales);
     this.generateStars(); this.rebuildLandPoints();
   }
 
@@ -217,6 +262,178 @@ class AetherisWorld {
     return w;
   }
 
+  spawnLantern(x, y, hue = 42) {
+    if (this.lanterns.length >= 64) return null;
+    const item = {
+      x: x + this.rng.range(-14, 14),
+      y: y + this.rng.range(-10, 10),
+      speed: this.rng.range(10, 22),
+      life: this.rng.range(9, 16),
+      maxLife: 16,
+      phase: this.rng.range(0, Math.PI * 2),
+      hue: hue + this.rng.range(-10, 10),
+      size: this.rng.range(2.2, 3.8)
+    };
+    item.maxLife = item.life;
+    this.lanterns.push(item);
+    return item;
+  }
+
+  spawnInitialRelics() {
+    this.relics = [];
+    const padX = Math.max(70, this.width * 0.12);
+    const padY = Math.max(76, this.height * 0.15);
+    const minSpacing = Math.max(120, Math.min(this.width, this.height) * 0.24);
+
+    const gather = (predicate) => {
+      const list = [];
+      for (let gy = 4; gy < this.gridH - 4; gy += 2) {
+        for (let gx = 4; gx < this.gridW - 4; gx += 2) {
+          const e = this.elevation[gy * this.gridW + gx];
+          if (!predicate(e)) continue;
+          const x = ((gx + 0.5) / this.gridW) * this.width;
+          const y = ((gy + 0.5) / this.gridH) * this.height;
+          if (x < padX || x > this.width - padX || y < padY || y > this.height - padY) continue;
+          list.push({ x, y, e });
+        }
+      }
+      return list;
+    };
+
+    const pools = [
+      gather((e) => e >= 0.72),
+      gather((e) => e >= 0.31 && e <= 0.43),
+      gather((e) => e >= 0.28 && e <= 0.39),
+      gather((e) => e >= 0.60 && e <= 0.76)
+    ];
+    const fallbackPool = gather((e) => e >= 0.30 && e <= 0.85);
+
+    const pickSpot = (pool, idx) => {
+      const filtered = pool.filter((p) => this.relics.every((r) => Math.hypot(p.x - r.x, p.y - r.y) >= minSpacing));
+      if (filtered.length > 0) return this.rng.pick(filtered);
+      const fbFiltered = fallbackPool.filter((p) => this.relics.every((r) => Math.hypot(p.x - r.x, p.y - r.y) >= minSpacing * 0.72));
+      if (fbFiltered.length > 0) return this.rng.pick(fbFiltered);
+      const presets = [
+        { x: this.width * 0.28, y: this.height * 0.42 },
+        { x: this.width * 0.72, y: this.height * 0.38 },
+        { x: this.width * 0.66, y: this.height * 0.72 },
+        { x: this.width * 0.34, y: this.height * 0.70 }
+      ];
+      return presets[idx % presets.length];
+    };
+
+    ANCIENT_RELICS.forEach((def, idx) => {
+      const spot = pickSpot(pools[idx] || fallbackPool, idx);
+      this.relics.push({
+        id: this.entityIdCounter++,
+        type: "relic",
+        name: def.name,
+        constellation: def.constellation,
+        blessingName: def.blessingName,
+        poem: def.poem,
+        x: spot.x,
+        y: spot.y,
+        resonance: idx === 0 ? 38 : this.rng.range(6, 20),
+        maxResonance: 100,
+        awakened: false,
+        halfNotified: idx === 0,
+        awakenedAt: null,
+        blessingCooldown: 4 + idx * 2,
+        hue: def.hue,
+        phase: this.rng.range(0, Math.PI * 2),
+        runeCount: 4 + (idx % 3),
+        age: 0,
+        state: idx === 0 ? "微光共鸣" : "沉睡守望",
+        whisper: def.dormantWhisper,
+        awakenedWhisper: def.awakenedWhisper,
+        lastPulseHit: -999,
+        whaleLinked: false,
+        kinChannelCount: 0
+      });
+    });
+  }
+
+  consumeAudioEvents() {
+    if (!this.pendingAudioEvents.length) return [];
+    const items = this.pendingAudioEvents;
+    this.pendingAudioEvents = [];
+    return items;
+  }
+
+  getAwakenedRelicCount() {
+    let n = 0;
+    for (const r of this.relics) { if (r.awakened) n++; }
+    return n;
+  }
+
+  addRelicResonance(relic, amount, sourceLabel = "") {
+    if (!relic || relic.awakened) return false;
+    relic.resonance = Math.min(relic.maxResonance, relic.resonance + amount);
+    relic.lastPulseHit = this.elapsed;
+    if (!relic.halfNotified && relic.resonance >= 50 && relic.resonance < 100) {
+      relic.halfNotified = true;
+      relic.state = "符文苏醒";
+      this.pulses.push({ x: relic.x, y: relic.y, radius: 10, maxRadius: 120, alpha: 0.9, color: `hsl(${relic.hue}, 92%, 72%)` });
+      this.addChronicle(`「${relic.name}」的远古石脉泛起微光（共鸣度已过半）。`);
+    }
+    if (relic.resonance >= relic.maxResonance) {
+      this.awakenRelic(relic, sourceLabel);
+      return true;
+    }
+    return false;
+  }
+
+  awakenRelic(relic, sourceLabel = "") {
+    if (relic.awakened) return;
+    relic.awakened = true;
+    relic.resonance = relic.maxResonance;
+    relic.awakenedAt = this.dayCount;
+    relic.state = "星阵辉耀";
+    relic.whisper = relic.awakenedWhisper;
+    relic.blessingCooldown = 12;
+    this.pulses.push({ x: relic.x, y: relic.y, radius: 12, maxRadius: 310, alpha: 1, color: `hsl(${relic.hue}, 95%, 74%)` });
+    this.pulses.push({ x: relic.x, y: relic.y, radius: 6, maxRadius: 190, alpha: 0.95, color: "#fff1be" });
+    for (let i = 0; i < 8; i++) this.spawnLantern(relic.x, relic.y, relic.hue);
+    const via = sourceLabel ? `在${sourceLabel}的共鸣下` : "";
+    this.addChronicle(`星辰遗迹「${relic.name}」${via}彻底觉醒！铭文浮现：“${relic.poem}”`, true);
+    this.pendingAudioEvents.push("relicAwakening");
+    this.triggerRelicBlessing(relic, true);
+
+    if (!this.constellationAligned && this.relics.length > 0 && this.relics.every((r) => r.awakened)) {
+      this.constellationAligned = true;
+      this.convergenceTimer = 0;
+      this.pendingAudioEvents.push("convergence");
+      this.addChronicle("穹音奇观：「四碑齐明 · 星阵共鸣」达成！双星之弦重新拨响，极光与祈愿灯笼照彻浮界。", true);
+      for (const r of this.relics) {
+        this.pulses.push({ x: r.x, y: r.y, radius: 14, maxRadius: 360, alpha: 1, color: "#ffe596" });
+        for (let i = 0; i < 5; i++) this.spawnLantern(r.x, r.y, r.hue);
+      }
+      for (const st of this.settlements) {
+        st.lightStored += 26;
+        for (let i = 0; i < 4; i++) this.spawnLantern(st.x, st.y, 40);
+      }
+    }
+  }
+
+  triggerRelicBlessing(relic, quiet = false) {
+    relic.lastPulseHit = this.elapsed;
+    this.pulses.push({ x: relic.x, y: relic.y, radius: 10, maxRadius: 195, alpha: 0.72, color: `hsl(${relic.hue}, 90%, 74%)` });
+    for (const f of this.flora) {
+      if (Math.hypot(f.x - relic.x, f.y - relic.y) < 195) f.energy = Math.min(f.maxEnergy, f.energy + 22);
+    }
+    if (this.flora.length < 225) {
+      const a = this.rng.range(0, Math.PI * 2), r = this.rng.range(24, 95);
+      this.spawnFlora(relic.x + Math.cos(a) * r, relic.y + Math.sin(a) * r);
+    }
+    for (const w of this.wisps) {
+      if (Math.hypot(w.x - relic.x, w.y - relic.y) < 200) w.energy = Math.min(w.maxEnergy, w.energy + 18);
+    }
+    for (const st of this.settlements) {
+      if (Math.hypot(st.x - relic.x, st.y - relic.y) < 280) st.lightStored += 8;
+    }
+    if (!quiet && Math.random() < 0.55) this.spawnLantern(relic.x, relic.y, relic.hue);
+  }
+
   foundSettlement(x, y) {
     if (this.settlements.length >= 8) return null;
     const prefix = this.rng.pick(SETTLEMENT_PREFIX);
@@ -229,7 +446,7 @@ class AetherisWorld {
 
   spawnKin(x, y, homeId) {
     if (this.kin.length >= 64) return null;
-    const k = { id: this.entityIdCounter++, type: "kin", name: this.generateName(), homeId, x, y, vx: 0, vy: 0, carrying: 0, energy: 100, maxEnergy: 120, age: 0, phase: this.rng.range(0, Math.PI * 2), state: "采集光晶", whisper: this.rng.pick(WHISPERS.kin) };
+    const k = { id: this.entityIdCounter++, type: "kin", name: this.generateName(), homeId, x, y, vx: 0, vy: 0, carrying: 0, energy: 100, maxEnergy: 120, age: 0, phase: this.rng.range(0, Math.PI * 2), state: "采集光晶", targetRelicId: null, whisper: this.rng.pick(WHISPERS.kin) };
     this.kin.push(k); return k;
   }
 
@@ -239,14 +456,30 @@ class AetherisWorld {
   }
 
   triggerTidePulse(x, y) {
-    this.pulses.push({ x, y, radius: 8, maxRadius: 230, alpha: 1 });
+    this.pulses.push({ x, y, radius: 8, maxRadius: 230, alpha: 1, color: "#5ce1e6" });
     for (const f of this.flora) { if (Math.hypot(f.x - x, f.y - y) < 200) f.energy = Math.min(f.maxEnergy, f.energy + 30); }
     for (const w of this.wisps) {
       const d = Math.hypot(w.x - x, w.y - y); if (d < 200 && d > 1) {
         w.energy = Math.min(w.maxEnergy, w.energy + 22); w.vx += ((w.x - x) / d) * 38; w.vy += ((w.y - y) / d) * 38;
       }
     }
-    this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，灵能涟漪扩散四方。`);
+    let hitRelic = false;
+    for (const r of this.relics) {
+      if (Math.hypot(r.x - x, r.y - y) < 245) {
+        hitRelic = true;
+        if (!r.awakened) {
+          this.addRelicResonance(r, 36, "星潮脉动");
+        } else {
+          this.triggerRelicBlessing(r, false);
+          r.blessingCooldown = 14;
+        }
+      }
+    }
+    if (!hitRelic) {
+      this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，灵能涟漪扩散四方。`);
+    } else {
+      this.addChronicle(`星潮脉动叩响了远古星碑，符文涟漪激荡群岛。`);
+    }
   }
 
   addChronicle(text, highlight = false) {
@@ -274,7 +507,7 @@ class AetherisWorld {
         if (d < bestDist) { bestDist = d; best = e; }
       }
     };
-    scan(this.whales, 28); scan(this.settlements, 10); scan(this.kin); scan(this.shardwings); scan(this.wisps);
+    scan(this.relics, 18); scan(this.whales, 28); scan(this.settlements, 10); scan(this.kin); scan(this.shardwings); scan(this.wisps);
     return best;
   }
 
@@ -306,8 +539,14 @@ class AetherisWorld {
       w.x = Math.max(40, Math.min(this.width - 40, w.x + vx * dt));
       w.y = Math.max(40, Math.min(this.height - 40, w.y + vy * dt));
       w.state = "滋养群岛";
-      // 巨兽滋养周围
+      // 巨兽滋养周围光孢并与远古星碑共振
       for (const f of this.flora) { if (Math.hypot(f.x - w.x, f.y - w.y) < 160) f.energy = Math.min(f.maxEnergy, f.energy + 15 * dt); }
+      for (const r of this.relics) {
+        if (Math.hypot(r.x - w.x, r.y - w.y) < 195) {
+          w.state = "鸣唤星碑";
+          if (!r.awakened) this.addRelicResonance(r, 9.5 * dt, "沧溟鲸灵的鲸歌");
+        }
+      }
     }
 
     // 更新降雨区与粒子
@@ -323,6 +562,15 @@ class AetherisWorld {
     for (let i = this.pulses.length - 1; i >= 0; i--) { const p = this.pulses[i]; p.radius += 145 * dt; p.alpha = Math.max(0, 1 - p.radius / p.maxRadius); if (p.radius >= p.maxRadius) this.pulses.splice(i, 1); }
     for (let i = this.lanterns.length - 1; i >= 0; i--) { const l = this.lanterns[i]; l.y -= l.speed * dt; l.x += Math.sin(this.elapsed * 1.4 + l.phase) * 9 * dt; l.life -= dt; if (l.life <= 0) this.lanterns.splice(i, 1); }
 
+    // 青冥灵夜自聚落放飞祈愿灯笼
+    this.lanternTimer += dt;
+    if (this.getAuroraStrength() > 0.3 && this.lanternTimer >= 4.2 && this.settlements.length > 0) {
+      this.lanternTimer = 0;
+      const st = this.rng.pick(this.settlements);
+      if (st) this.spawnLantern(st.x, st.y, 40);
+    }
+
+    this.updateRelics(dt, daylight);
     this.updateFlora(dt, daylight);
     this.updateWisps(dt);
     this.updateShardwings(dt);
@@ -331,6 +579,39 @@ class AetherisWorld {
     if (this.historyTimer += dt, this.historyTimer >= 1.2) {
       this.historyTimer = 0; this.history.push({ flora: this.flora.length, wisps: this.wisps.length, shardwings: this.shardwings.length, kin: this.kin.length });
       if (this.history.length > 60) this.history.shift();
+    }
+  }
+
+  updateRelics(dt, daylight) {
+    for (const r of this.relics) {
+      r.age += dt;
+      r.whaleLinked = this.whales.some((w) => Math.hypot(w.x - r.x, w.y - r.y) < 195);
+      r.kinChannelCount = 0;
+      if (!r.awakened) {
+        let rainDew = 0;
+        for (const z of this.rainZones) {
+          if (Math.hypot(z.x - r.x, z.y - r.y) < z.radius + 26) { rainDew = 2.4; break; }
+        }
+        const nightGain = daylight < 0.45 ? 0.55 : 0.12;
+        this.addRelicResonance(r, (nightGain + rainDew) * dt, "青冥星辉");
+        if (!r.awakened) {
+          r.state = r.resonance >= 50 ? "符文苏醒" : (r.resonance >= 25 ? "微光共鸣" : "沉睡守望");
+        }
+      } else {
+        r.blessingCooldown -= dt;
+        if (r.blessingCooldown <= 0) {
+          r.blessingCooldown = this.constellationAligned ? 14 : 19;
+          this.triggerRelicBlessing(r, false);
+        }
+      }
+    }
+    if (this.constellationAligned) {
+      this.convergenceTimer += dt;
+      if (this.convergenceTimer >= 26) {
+        this.convergenceTimer = 0;
+        for (const r of this.relics) this.spawnLantern(r.x, r.y, r.hue);
+        for (const f of this.flora) f.energy = Math.min(f.maxEnergy, f.energy + 6);
+      }
     }
   }
 
@@ -414,12 +695,33 @@ class AetherisWorld {
       }
     }
     for (const k of this.kin) {
-      k.age += dt; const home = this.settlements.find(s => s.id === k.homeId) || this.settlements[0]; if (!home) continue;
+      k.age += dt;
+      k.targetRelicId = null;
+      const home = this.settlements.find(s => s.id === k.homeId) || this.settlements[0]; if (!home) continue;
       let tx = home.x, ty = home.y;
+      let stopDist = 2;
+
+      let nearbyDormantRelic = null, relicDist = 220;
+      for (const r of this.relics) {
+        if (r.awakened) continue;
+        const d = Math.hypot(r.x - k.x, r.y - k.y);
+        if (d < relicDist) { relicDist = d; nearbyDormantRelic = r; }
+      }
+
       if (this.season === 3 && k.carrying < 6) {
         k.state = "晶塔祈祷";
       } else if (k.carrying >= 18) {
         k.state = "归还光晶"; const d = Math.hypot(home.x - k.x, home.y - k.y); if (d < 16) { home.lightStored += k.carrying; k.carrying = 0; k.energy = Math.min(k.maxEnergy, k.energy + 18); }
+      } else if (nearbyDormantRelic && (k.id % 2 === 0 || relicDist < 130)) {
+        tx = nearbyDormantRelic.x;
+        ty = nearbyDormantRelic.y;
+        stopDist = 18;
+        k.state = "参悟星碑";
+        k.targetRelicId = nearbyDormantRelic.id;
+        if (relicDist < 42) {
+          nearbyDormantRelic.kinChannelCount = (nearbyDormantRelic.kinChannelCount || 0) + 1;
+          this.addRelicResonance(nearbyDormantRelic, 6.2 * dt, "筑光微民的参悟");
+        }
       } else {
         let bestFlora = null, bestDist = 145;
         for (const f of this.flora) { const d = Math.hypot(f.x - k.x, f.y - k.y); if (d < bestDist) { bestDist = d; bestFlora = f; } }
@@ -427,7 +729,7 @@ class AetherisWorld {
         else { k.state = "巡守聚落"; }
       }
       const dx = tx - k.x, dy = ty - k.y, dist = Math.hypot(dx, dy);
-      if (dist > 2) { k.x += (dx / dist) * 24 * dt; k.y += (dy / dist) * 24 * dt; }
+      if (dist > stopDist) { k.x += (dx / dist) * 24 * dt; k.y += (dy / dist) * 24 * dt; }
     }
   }
 }

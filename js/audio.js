@@ -94,6 +94,60 @@ class AetherAudio {
   playSeedPluck() {
     this.playNote(739.99, 0.06, 0.45);
   }
+
+  playRelicTap() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(587.33, 0.06, 1.4);
+    this.playNote(880.0, 0.035, 1.8);
+  }
+
+  playRelicAwakening() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [293.66, 369.99, 440.0, 587.33, 659.25, 880.0];
+    notes.forEach((freq, idx) => {
+      const delay = idx * 0.13;
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const overtone = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sine";
+      overtone.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      overtone.frequency.setValueAtTime(freq * 2, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.085, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+      const ovGain = this.ctx.createGain();
+      ovGain.gain.value = 0.22;
+      osc.connect(g);
+      overtone.connect(ovGain);
+      ovGain.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      overtone.start(now);
+      osc.stop(now + 2.9);
+      overtone.stop(now + 2.9);
+    });
+  }
+
+  playRelicConvergence() {
+    if (!this.ctx || !this.enabled) return;
+    const chord = [146.83, 220.0, 293.66, 369.99, 440.0, 587.33, 739.99];
+    chord.forEach((freq, idx) => {
+      const now = this.ctx.currentTime + idx * 0.08;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx < 2 ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(idx < 2 ? 0.09 : 0.05, now + 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 4.9);
+    });
+  }
 }
 
 window.AetherAudio = AetherAudio;
