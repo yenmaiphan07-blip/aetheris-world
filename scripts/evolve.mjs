@@ -264,11 +264,12 @@ function buildEvolutionPrompt(state, prevError = "") {
 
 要求：
 1. 从 EVOLUTION_BACKLOG.md 中挑选一个尚未实现的高价值方向，或发明一个更惊艳的新点子（视觉奇观、新生态物种/机制、微民文明演化、新天象事件、新神之手交互工具、相机漫游或音景进化）。
-2. 只修改真正需要改动的文件（从以下白名单选择：index.html, style.css, js/simulation.js, js/renderer.js, js/audio.js, js/main.js, EVOLUTION_BACKLOG.md）。**切勿返回 world-state.json、js/world-config.js 或 CHRONICLE.md，它们将由引擎自动更新。**
-3. 返回的每个文件内容必须是**完整、可直接运行的新文件内容**（禁止省略号或占位符），保持纯原生前端零外部依赖，确保直接打开 index.html 零报错且 60 FPS 流畅运行。
-4. 确保 window.AetherisWorld(width, height, seed) 构造函数与 step(dt) 保持兼容，不依赖浏览器 DOM 即可在 Node 中执行模拟冒烟测试（DOM 操作仅放在 renderer.js / main.js / audio.js 中）。
-5. 若修改了 EVOLUTION_BACKLOG.md，请把已完成条目勾选为 [x]，并可顺手补充 1~2 条未来新脑洞。
-6. 所有面向用户的文字、名称、提示与编年史一律使用优美的简体中文。
+2. 【可视化优先原则】每次演化必须在画布渲染（js/renderer.js）或交互界面上带来肉眼立即可感知的高水准可视化升级：包括但不限于精细的立体建筑/生物轮廓与动画、光影/波纹/粒子大气层、生态或文明状态连线/图谱/徽标可视化，禁止仅做纯数值改动或纯文字编年史；同时完整保留现有视觉层次与 DOM 元素 ID，切勿退化已有画面细节。
+3. 只修改真正需要改动的文件（从以下白名单选择：index.html, style.css, js/simulation.js, js/renderer.js, js/audio.js, js/main.js, EVOLUTION_BACKLOG.md）。**切勿返回 world-state.json、js/world-config.js 或 CHRONICLE.md，它们将由引擎自动更新。**
+4. 返回的每个文件内容必须是**完整、可直接运行的新文件内容**（禁止省略号或占位符），保持纯原生前端零外部依赖，确保直接打开 index.html 零报错且 60 FPS 流畅运行。
+5. 确保 window.AetherisWorld(width, height, seed) 构造函数与 step(dt) 保持兼容，不依赖浏览器 DOM 即可在 Node 中执行模拟冒烟测试（DOM 操作仅放在 renderer.js / main.js / audio.js 中）。
+6. 若修改了 EVOLUTION_BACKLOG.md，请把已完成条目勾选为 [x]，并可顺手补充 1~2 条高可视化价值的新脑洞。
+7. 所有面向用户的文字、名称、提示与编年史一律使用优美的简体中文。
 ${prevError ? `\n⚠️ 上一次尝试校验失败，请务必彻底修复以下错误：\n${prevError}\n` : ""}
 以下是当前世界全部源码与状态：
 
