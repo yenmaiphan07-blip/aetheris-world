@@ -242,6 +242,44 @@ async function callGemini(promptText) {
   throw lastErr || new Error("当前所有候选 Gemini 模型均暂不可用");
 }
 
+const EVOLUTION_TRACKS = [
+  {
+    index: 0,
+    code: "轨道 A",
+    name: "可视化程度升级",
+    objective: "优先大幅提升画布视觉表现力、光影大气层次、立体建筑/生灵细节或数据/状态可视化图层",
+    guidance: [
+      "在打开页面 3 秒内即可肉眼感知画面升级（如地形云瀑/海岸浪涌、立体建筑与生灵细节动画、光影与大气粒子、或生态热力图/食物链连线/势力圈/双星天球仪等可视化视图）。",
+      "保持 60 FPS 流畅与优雅构图，善用离屏缓存，切勿退化已有视觉层次。"
+    ]
+  },
+  {
+    index: 1,
+    code: "轨道 B",
+    name: "交互性升级",
+    objective: "优先拓展造物主的操控乐趣、神之手工具、相机巡游体验、实时反馈或世界管理交互能力",
+    guidance: [
+      "新增至少 1 项直观、高反馈的交互玩法或操控体验（如新神之手工具、拖拽牵引风场/洋流、双击跟随生物第一视角漫游、实体直接指令、快捷键盘/参数调节、高清明信片截图或存档/读档胶囊）。",
+      "交互结果必须在画布和音效上有即时、清晰的视觉与听觉反馈，且完整保留原有 HUD 控件与 DOM ID。"
+    ]
+  },
+  {
+    index: 2,
+    code: "轨道 C",
+    name: "世界原定进化方向",
+    objective: "围绕《汐光浮界》原有世界观主线，推进新生态物种、微民文明演化、跨岛航线或罕见天象机制",
+    guidance: [
+      "从 EVOLUTION_BACKLOG.md 的「轨道 C · 世界原定进化方向」挑选未实现条目（如浮空贸易飞艇与跨岛航线、基因突变与亚种演化、微民外交与文化祭典、潮汐风暴与闪电奇观、微民手工艺与贸易港等）。",
+      "新机制必须同时具备清晰的画布视觉呈现与编年史涌现事件，让生态与文明演进肉眼可见。"
+    ]
+  }
+];
+
+function getEvolutionTrack(eraNumber) {
+  const idx = ((eraNumber % 3) + 3) % 3;
+  return EVOLUTION_TRACKS[idx];
+}
+
 function buildEvolutionPrompt(state, prevError = "") {
   const contextFiles = [
     "world-state.json",
@@ -259,16 +297,23 @@ function buildEvolutionPrompt(state, prevError = "") {
     .join("\n\n");
 
   const nextEra = (state.eraNumber || 0) + 1;
+  const track = getEvolutionTrack(nextEra);
+  const trackBullets = track.guidance.map((line) => `   - ${line}`).join("\n");
 
   return `你是《汐光浮界 · Aetheris》的造物主与前端架构师。现在要为这个世界执行【第 ${nextEra} 纪元】的云端自动演化！
 
+🎯 本纪元轮换主攻方向（三轨依次轮换：可视化程度 → 交互性 → 世界原定进化方向）：
+- 当前命中：**${track.code} · ${track.name}**（由 \`nextEra % 3 === ${track.index}\` 自动决定）
+- 核心目标：${track.objective}
+${trackBullets}
+
 要求：
-1. 从 EVOLUTION_BACKLOG.md 中挑选一个尚未实现的高价值方向，或发明一个更惊艳的新点子（视觉奇观、新生态物种/机制、微民文明演化、新天象事件、新神之手交互工具、相机漫游或音景进化）。
-2. 【可视化优先原则】每次演化必须在画布渲染（js/renderer.js）或交互界面上带来肉眼立即可感知的高水准可视化升级：包括但不限于精细的立体建筑/生物轮廓与动画、光影/波纹/粒子大气层、生态或文明状态连线/图谱/徽标可视化，禁止仅做纯数值改动或纯文字编年史；同时完整保留现有视觉层次与 DOM 元素 ID，切勿退化已有画面细节。
+1. 严格围绕本次命中的【${track.code} · ${track.name}】，从 EVOLUTION_BACKLOG.md 对应轨道挑选一个尚未实现的高价值条目，或在该轨道内自由构思更惊艳的新方案。
+2. 【视觉与体验底线】无论处于哪条轨道，改动都必须在画布或 UI 上肉眼立即可感知，禁止只做纯后台数值改动或纯文字编年史；同时完整保留现有视觉层次、HUD 交互控件与所有既有 DOM 元素 ID。
 3. 只修改真正需要改动的文件（从以下白名单选择：index.html, style.css, js/simulation.js, js/renderer.js, js/audio.js, js/main.js, EVOLUTION_BACKLOG.md）。**切勿返回 world-state.json、js/world-config.js 或 CHRONICLE.md，它们将由引擎自动更新。**
 4. 返回的每个文件内容必须是**完整、可直接运行的新文件内容**（禁止省略号或占位符），保持纯原生前端零外部依赖，确保直接打开 index.html 零报错且 60 FPS 流畅运行。
 5. 确保 window.AetherisWorld(width, height, seed) 构造函数与 step(dt) 保持兼容，不依赖浏览器 DOM 即可在 Node 中执行模拟冒烟测试（DOM 操作仅放在 renderer.js / main.js / audio.js 中）。
-6. 若修改了 EVOLUTION_BACKLOG.md，请把已完成条目勾选为 [x]，并可顺手补充 1~2 条高可视化价值的新脑洞。
+6. 若修改了 EVOLUTION_BACKLOG.md，请把已完成条目勾选为 [x]，并可在对应轨道补充 1~2 条未来新脑洞。
 7. 所有面向用户的文字、名称、提示与编年史一律使用优美的简体中文。
 ${prevError ? `\n⚠️ 上一次尝试校验失败，请务必彻底修复以下错误：\n${prevError}\n` : ""}
 以下是当前世界全部源码与状态：
@@ -279,7 +324,11 @@ ${bundle}`;
 async function main() {
   if (process.argv.includes("--validate-only")) {
     const stats = validateWorld();
+    const state = JSON.parse(readUtf8("world-state.json"));
+    const nextEra = (state.eraNumber || 0) + 1;
+    const nextTrack = getEvolutionTrack(nextEra);
     console.log("校验通过:", JSON.stringify(stats));
+    console.log(`下一纪元轮换轨道: 第 ${nextEra} 纪元 → ${nextTrack.code} · ${nextTrack.name}`);
     return;
   }
 
@@ -289,6 +338,8 @@ async function main() {
   }
 
   const originalState = JSON.parse(readUtf8("world-state.json"));
+  const upcomingTrack = getEvolutionTrack((originalState.eraNumber || 0) + 1);
+  console.log(`[Aetheris Evolution] 本次目标: 第 ${(originalState.eraNumber || 0) + 1} 纪元 · ${upcomingTrack.code} (${upcomingTrack.name})`);
   const backups = new Map();
   for (const rel of [...ALLOWED_MUTABLE_FILES, "world-state.json", "js/world-config.js", "CHRONICLE.md"]) {
     if (fs.existsSync(path.join(ROOT, rel))) {

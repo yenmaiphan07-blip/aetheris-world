@@ -28,4 +28,4 @@
 CRON_TZ=Asia/Shanghai 0 */5 * * *
 ```
 
-每次演化触发时，云端智能体会阅读 `world-state.json`、`CHRONICLE.md` 与 `EVOLUTION_BACKLOG.md`，构思并实现一个全新纪元的实质性进化，执行 `node --check` 校验语法无误，并自动提交推送到仓库，同步刷新线上页面。
+每次演化触发时，云端智能体会阅读 `world-state.json`、`CHRONICLE.md` 与 `EVOLUTION_BACKLOG.md`，按 **`nextEra % 3` 三轨依次轮换**（**可视化程度升级 → 交互性升级 → 世界原定进化方向**）构思并实现一个全新纪元的实质性进化，执行 `node --check` 与生态冒烟校验无误后自动提交推送，同步刷新线上页面。
