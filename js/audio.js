@@ -6,6 +6,7 @@ class AetherAudio {
     this.masterGain = null;
     this.lastChimeTime = 0;
     this.lastWhaleTime = 0;
+    this.lastBellTime = 0;
     this.scale = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25];
   }
 
@@ -130,6 +131,35 @@ class AetherAudio {
     this.playNote(220.0, 0.1, 4.8);
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
+  }
+
+  playHarborBell() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastBellTime < 1.8) return;
+    this.lastBellTime = now;
+    this.playNote(659.25, 0.075, 1.9);
+    setTimeout(() => this.playNote(880.0, 0.055, 2.1), 110);
+  }
+
+  playVoyageHorn() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const freqs = [196.0, 293.66];
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = idx === 0 ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(f * 0.96, now);
+      osc.frequency.exponentialRampToValueAtTime(f, now + 0.55);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(idx === 0 ? 0.065 : 0.045, now + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 2.5);
+    });
   }
 }
 
