@@ -131,6 +131,42 @@ class AetherAudio {
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
   }
+
+  playSailBreeze() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(660, now + 0.35);
+    osc.frequency.exponentialRampToValueAtTime(493.88, now + 0.78);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.06, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.9);
+  }
+
+  playTradeBell() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(587.33, 0.055, 1.4);
+    setTimeout(() => {
+      this.playNote(880.0, 0.045, 1.8);
+    }, 110);
+  }
+
+  playPioneerFanfare() {
+    if (!this.ctx || !this.enabled) return;
+    const chord = [369.99, 493.88, 587.33, 739.99];
+    chord.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.095 - idx * 0.01, 2.8);
+      }, idx * 120);
+    });
+  }
 }
 
 window.AetherAudio = AetherAudio;
