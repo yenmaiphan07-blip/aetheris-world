@@ -6,6 +6,7 @@ class AetherAudio {
     this.masterGain = null;
     this.lastChimeTime = 0;
     this.lastWhaleTime = 0;
+    this.lastHarborBellTime = 0;
     this.scale = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25];
   }
 
@@ -130,6 +131,42 @@ class AetherAudio {
     this.playNote(220.0, 0.1, 4.8);
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
+  }
+
+  playHarborBell() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastHarborBellTime < 3.2) return;
+    this.lastHarborBellTime = now;
+    this.playNote(587.33, 0.048, 1.5);
+    setTimeout(() => this.playNote(880.0, 0.036, 1.8), 110);
+  }
+
+  playPortFounded() {
+    if (!this.ctx || !this.enabled) return;
+    const chord = [293.66, 369.99, 440.0, 587.33];
+    chord.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.09 - idx * 0.012, 2.4);
+      }, idx * 85);
+    });
+  }
+
+  playWindBoost() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(680, now + 0.36);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.048, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
+    osc.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.48);
   }
 }
 
