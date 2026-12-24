@@ -131,6 +131,24 @@ class AetherAudio {
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
   }
+
+  playTradeChime() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(587.33, 0.055, 0.9);
+    setTimeout(() => {
+      this.playNote(880.0, 0.048, 1.3);
+    }, 110);
+  }
+
+  playFestivalChord() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [329.63, 440.0, 493.88, 659.25, 739.99, 987.77];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.085 - idx * 0.006, 2.8);
+      }, idx * 120);
+    });
+  }
 }
 
 window.AetherAudio = AetherAudio;
