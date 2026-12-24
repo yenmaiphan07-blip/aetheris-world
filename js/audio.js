@@ -131,6 +131,41 @@ class AetherAudio {
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
   }
+
+  playSailBell() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastBellTime && now - this.lastBellTime < 2.2) return;
+    this.lastBellTime = now;
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc1.type = "sine";
+    osc2.type = "triangle";
+    const base = this.scale[Math.floor(Math.random() * 4) + 3] || 587.33;
+    osc1.frequency.setValueAtTime(base, now);
+    osc2.frequency.setValueAtTime(base * 1.5, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.06, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+    osc1.connect(g);
+    osc2.connect(g);
+    g.connect(this.masterGain);
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 1.9);
+    osc2.stop(now + 1.9);
+  }
+
+  playTradeWindChord() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [329.63, 440.0, 493.88, 659.25, 739.99];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.09 - idx * 0.01, 2.6);
+      }, idx * 85);
+    });
+  }
 }
 
 window.AetherAudio = AetherAudio;
