@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨神谕 · 遗迹觉醒）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 云帆商途 · 光航纪元）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.2.0",
-    eraNumber: 2,
-    eraName: "星陨神谕 · 遗迹觉醒",
+    version: "1.3.0",
+    eraNumber: 3,
+    eraName: "云帆商途 · 光航纪元",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -37,6 +37,7 @@
   let lastPointer = { x: 0, y: 0 };
   let lastPaintTime = 0;
   let toastTimer = null;
+  let followedEntity = null;
 
   function showEventToast(title, subtitle = "") {
     const toast = byId("event-toast");
@@ -62,7 +63,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "星陨神谕 · 遗迹觉醒");
+  setText("era-name-text", cfg.eraName || "云帆商途 · 光航纪元");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -146,6 +147,7 @@
         const hitRadius = Math.max(24, 42 / renderer.camera.zoom);
         const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
         world.selectedEntity = hit;
+        if (!hit) followedEntity = null;
         updateInspectorUI();
         if (hit) audio.playSeedPluck();
         break;
@@ -166,6 +168,16 @@
         if (continuous) return;
         world.spawnShardwing(pos.x, pos.y);
         audio.playChime(369.99, 0.09, 1.2);
+        break;
+      }
+      case "skyship": {
+        if (continuous) return;
+        const launched = world.launchSkyshipAt(pos.x, pos.y);
+        if (launched) {
+          world.selectedEntity = launched;
+          updateInspectorUI();
+          processPendingEvents();
+        }
         break;
       }
       case "rain": {
@@ -205,6 +217,7 @@
     const dy = e.clientY - lastPointer.y;
     if (isPanning) {
       dragDistance += Math.hypot(dx, dy);
+      if (dragDistance >= 6) followedEntity = null;
       renderer.camera.x += dx / renderer.camera.zoom;
       renderer.camera.y += dy / renderer.camera.zoom;
       lastPointer = { x: e.clientX, y: e.clientY };
@@ -319,12 +332,29 @@
       renderer.camera.x = 0;
       renderer.camera.y = 0;
       renderer.camera.zoom = 1;
+      followedEntity = null;
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
-      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛与五座远古方尖碑正在成形");
+      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛、远古方尖碑与云帆航线正在成形");
       audio.playPulseChord();
       updateHUD();
+    });
+  }
+
+  // 检视面板跟随按钮事件委托
+  const inspectorBox = byId("inspector-content");
+  if (inspectorBox) {
+    inspectorBox.addEventListener("click", (e) => {
+      const btn = e.target.closest('[data-action="follow"]');
+      if (!btn || !world.selectedEntity) return;
+      if (followedEntity === world.selectedEntity) {
+        followedEntity = null;
+      } else {
+        followedEntity = world.selectedEntity;
+        if (renderer.camera.zoom < 1.35) renderer.camera.zoom = 1.45;
+      }
+      updateInspectorUI();
     });
   }
 
@@ -349,6 +379,9 @@
         evoModal.classList.remove("open");
       } else if (hudLayer && hudLayer.classList.contains("zen-mode")) {
         hudLayer.classList.remove("zen-mode");
+      } else if (followedEntity) {
+        followedEntity = null;
+        updateInspectorUI();
       }
     }
   });
@@ -359,12 +392,13 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「星潮脉动」叩击方尖碑即可加速觉醒。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「启航飞艇」开辟跨岛航线，或以「星潮脉动」叩击方尖碑与助航飞艇。</div>`;
       return;
     }
 
     const typeLabels = {
       whale: "深海巨兽",
+      skyship: ent.vesselClass || "光帆飞艇",
       obelisk: ent.awake ? "已觉醒遗迹" : "沉睡遗迹",
       starCrystal: "星陨矿脉",
       wisp: "浮游汐灵",
@@ -376,6 +410,8 @@
     const pct =
       ent.type === "settlement"
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
+        : ent.type === "skyship"
+        ? Math.max(0, Math.min(100, (ent.progress || 0) * 100))
         : ent.type === "obelisk"
         ? Math.max(0, Math.min(100, ent.resonance || 0))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
@@ -383,6 +419,8 @@
     const barLabel =
       ent.type === "settlement"
         ? `光晶储备：${Math.floor(ent.lightStored)}`
+        : ent.type === "skyship"
+        ? `航程进度 · 载货 ${Math.floor(ent.cargo || 0)} 光晶`
         : ent.type === "obelisk"
         ? (ent.awake ? "古老赐福生效中" : `星穹共鸣度：${Math.floor(ent.resonance || 0)}%`)
         : ent.type === "starCrystal"
@@ -390,22 +428,32 @@
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
-    const statusLine =
-      ent.type === "settlement"
-        ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
-        : ent.type === "obelisk"
-        ? `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`
-        : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+    let statusLine = `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+    let extraChipHtml = "";
+    let barStyle = `width:${pct.toFixed(1)}%`;
 
-    const blessingHtml =
-      ent.type === "obelisk" && ent.blessing
-        ? `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`
-        : "";
+    if (ent.type === "settlement") {
+      statusLine = `地貌：${biome} · 通航 ${ent.tradeCount || 0} 次 · 存续 ${Math.floor(ent.age || 0)} 秒`;
+      if (ent.faction) {
+        extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.emblemColor};color:${ent.emblemColor}">⚑ ${ent.faction.name} · 特产：${ent.specialty || "星光晶粒"}</div>`;
+        barStyle = `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.emblemColor}, #fff4c8)`;
+      }
+    } else if (ent.type === "skyship") {
+      const fromSt = world.settlements.find((s) => s.id === ent.fromId);
+      const toSt = world.settlements.find((s) => s.id === ent.toId);
+      const routeText = fromSt && toSt ? `${fromSt.name} → ${toSt.name}` : "云海自由巡航";
+      statusLine = `状态：${ent.state || "顺风航行"} · 完成 ${ent.voyages || 0} 航次`;
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.emblemColor || "#ffbe6b"};color:${ent.emblemColor || "#ffbe6b"}">⛵ ${routeText} · 货物：${ent.cargoGood || "星光晶粒"}</div>`;
+      barStyle = `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.emblemColor || "#ffbe6b"}, #fff4c8)`;
+    } else if (ent.type === "obelisk") {
+      statusLine = `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`;
+      if (ent.blessing) {
+        extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`;
+        barStyle = `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.blessing.color}, #fff4c8)`;
+      }
+    }
 
-    const barStyle =
-      ent.type === "obelisk" && ent.blessing
-        ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.blessing.color}, #fff4c8)`
-        : `width:${pct.toFixed(1)}%`;
+    const isFollowing = followedEntity === ent;
 
     box.innerHTML = `
       <div class="inspector-header">
@@ -413,7 +461,7 @@
         <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
       </div>
       <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
-      ${blessingHtml}
+      ${extraChipHtml}
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
         <span>${barLabel}</span>
         <span>${Math.floor(pct)}%</span>
@@ -422,6 +470,10 @@
         <div class="energy-bar-fill" style="${barStyle}"></div>
       </div>
       <div class="whisper">“${ent.whisper || "……"}”</div>
+      <div class="inspector-actions">
+        <span style="font-size:10.5px;color:var(--text-muted)">${isFollowing ? "镜头锁定中（拖拽可解除）" : "可锁定镜头近距离观察"}</span>
+        <button class="btn-mini${isFollowing ? " active" : ""}" data-action="follow">${isFollowing ? "✕ 解除跟随" : "🎯 跟随视角"}</button>
+      </div>
     `;
   }
 
@@ -440,6 +492,15 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "meteor_impact") {
         audio.playMeteorWhoosh();
+      } else if (evt.type === "skyship_launch") {
+        audio.playSkyshipLaunch();
+        if (evt.title) showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "trade_complete") {
+        audio.playTradeChime();
+        if (evt.title) showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "settlement_founded") {
+        audio.playObeliskAwaken();
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -455,12 +516,13 @@
       { key: "flora", color: "#5ee6a8", max: 240 },
       { key: "wisps", color: "#5ce1e6", max: 90 },
       { key: "shardwings", color: "#ff6e9c", max: 26 },
-      { key: "kin", color: "#ffbe6b", max: 64 }
+      { key: "kin", color: "#ffbe6b", max: 64 },
+      { key: "skyships", color: "#ffe28a", max: 8 }
     ];
 
     for (const s of series) {
       sparkCtx.strokeStyle = s.color;
-      sparkCtx.lineWidth = 1.6;
+      sparkCtx.lineWidth = s.key === "skyships" ? 1.4 : 1.6;
       sparkCtx.beginPath();
       world.history.forEach((pt, idx) => {
         const x = (idx / Math.max(1, world.history.length - 1)) * (w - 8) + 4;
@@ -486,7 +548,9 @@
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
     setText("stat-obelisk", `${awakeOb}/${totalOb}`);
+    setText("stat-skyship", (world.skyships || []).length);
 
+    if (followedEntity && !world.selectedEntity) followedEntity = null;
     updateInspectorUI();
     drawSparklines();
 
@@ -519,6 +583,15 @@
 
     world.step(dt);
     processPendingEvents();
+
+    if (followedEntity) {
+      const targetX = world.width / 2 - followedEntity.x;
+      const targetY = world.height / 2 - followedEntity.y;
+      const lerp = Math.min(1, dt * 5.2);
+      renderer.camera.x += (targetX - renderer.camera.x) * lerp;
+      renderer.camera.y += (targetY - renderer.camera.y) * lerp;
+    }
+
     renderer.render();
     audio.updateAtmosphere(world.getDaylight(), world.getRainIntensity());
 

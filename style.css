@@ -186,6 +186,7 @@ html, body {
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
+.dot.skyship { background: #ffd475; box-shadow: 0 0 8px #ffbe6b; border-radius: 2px 6px 2px 6px; }
 
 .controls-group {
   display: flex;
@@ -593,6 +594,37 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
+}
+
+.inspector-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.btn-mini {
+  border: 1px solid rgba(160, 210, 255, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  font-size: 10.5px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.btn-mini:hover {
+  background: rgba(92, 225, 230, 0.18);
+  border-color: var(--accent-cyan);
+}
+
+.btn-mini.active {
+  background: rgba(255, 190, 107, 0.2);
+  border-color: var(--accent-amber);
+  color: #ffe8ad;
 }
 
 @media (max-width: 900px) {
