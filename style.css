@@ -184,6 +184,7 @@ html, body {
 .dot.wisp { background: var(--accent-cyan); box-shadow: 0 0 8px var(--accent-cyan); }
 .dot.shard { background: var(--accent-rose); box-shadow: 0 0 8px var(--accent-rose); }
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
+.dot.airship { background: #ffe7a8; box-shadow: 0 0 8px #ffd07a; border-radius: 2px; }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
 
