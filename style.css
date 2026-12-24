@@ -186,6 +186,7 @@ html, body {
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
+.dot.airship { background: #ffe28a; box-shadow: 0 0 8px #ffe28a; width: 10px; height: 6px; border-radius: 999px; }
 
 .controls-group {
   display: flex;
@@ -386,6 +387,12 @@ html, body {
 .chronicle-item.era-highlight {
   border-left-color: var(--accent-amber);
   background: rgba(255, 190, 107, 0.07);
+  color: var(--text-primary);
+}
+
+.chronicle-item.trade-highlight {
+  border-left-color: #ffe28a;
+  background: rgba(255, 226, 138, 0.07);
   color: var(--text-primary);
 }
 
