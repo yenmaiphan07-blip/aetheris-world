@@ -6,6 +6,7 @@ class AetherAudio {
     this.masterGain = null;
     this.lastChimeTime = 0;
     this.lastWhaleTime = 0;
+    this.lastAirshipChimeTime = 0;
     this.scale = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25];
   }
 
@@ -130,6 +131,30 @@ class AetherAudio {
     this.playNote(220.0, 0.1, 4.8);
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
+  }
+
+  playAirshipBell() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastAirshipChimeTime < 3.5) return;
+    this.lastAirshipChimeTime = now;
+    this.playNote(587.33, 0.065, 1.8);
+    setTimeout(() => this.playNote(880.0, 0.045, 2.2), 160);
+  }
+
+  playTailwindSurge() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(369.99, 0.075, 1.2);
+    setTimeout(() => this.playNote(493.88, 0.065, 1.3), 75);
+    setTimeout(() => this.playNote(659.25, 0.055, 1.6), 150);
+  }
+
+  playSettlementFounded() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(293.66, 0.11, 2.4);
+    setTimeout(() => this.playNote(369.99, 0.09, 2.4), 120);
+    setTimeout(() => this.playNote(440.0, 0.085, 2.8), 240);
+    setTimeout(() => this.playNote(587.33, 0.075, 3.0), 360);
   }
 }
 
