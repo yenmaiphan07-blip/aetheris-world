@@ -148,6 +148,36 @@ class AetherAudio {
       setTimeout(() => this.playNote(freq, 0.075 - idx * 0.01, 1.9), idx * 100);
     });
   }
+
+  playMutationChime(hue = 210) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastMutationChimeTime && now - this.lastMutationChimeTime < 0.7) return;
+    this.lastMutationChimeTime = now;
+    const baseIdx = Math.floor(((hue % 360) + 360) % 360 / 360 * this.scale.length);
+    const root = this.scale[baseIdx % this.scale.length];
+    const fifth = this.scale[(baseIdx + 2) % this.scale.length] * 1.25;
+    const high = this.scale[(baseIdx + 4) % this.scale.length] * 1.5;
+    const tones = [root, fifth, high];
+    tones.forEach((freq, idx) => {
+      setTimeout(() => {
+        if (!this.ctx || !this.enabled) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = idx === 1 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.018, t + 0.35);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.055 - idx * 0.008, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(t);
+        osc.stop(t + 1.2);
+      }, idx * 75);
+    });
+  }
 }
 
 window.AetherAudio = AetherAudio;

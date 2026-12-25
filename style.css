@@ -596,6 +596,99 @@ html, body {
   color: var(--text-primary);
 }
 
+.gene-summary {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: var(--radius-md);
+  background: rgba(14, 24, 46, 0.52);
+  border: 1px solid rgba(182, 140, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gene-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.gene-metrics strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  margin-left: 3px;
+}
+
+.subspecies-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 12px;
+}
+
+.subspecies-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.subspecies-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gene-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.gene-cell {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(160, 210, 255, 0.12);
+  border-radius: 8px;
+  padding: 4px 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gene-cell strong {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hue-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.tool-btn[data-tool="mutate"].active {
+  background: linear-gradient(135deg, rgba(182, 140, 255, 0.34), rgba(255, 190, 107, 0.25));
+  border-color: rgba(214, 158, 255, 0.65);
+  box-shadow: 0 0 18px rgba(182, 140, 255, 0.3);
+}
+
 @media (max-width: 900px) {
   .side-panel {
     display: none;

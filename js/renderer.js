@@ -1,4 +1,4 @@
-// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 3 纪元 · 星帆云航 · 浮空商路）
+// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 4 纪元 · 灵脉衍化 · 基因亚种）
 
 class AetherisRenderer {
   constructor(canvas, world) {
@@ -164,6 +164,7 @@ class AetherisRenderer {
     this.drawSkyships(ctx, daylight, elapsed, eclipse);
     this.drawRain(ctx);
     this.drawPulses(ctx);
+    this.drawGeneSparks(ctx, elapsed);
     this.drawMeteors(ctx);
     this.drawClouds(ctx, daylight);
     if (this.world.selectedEntity) this.drawSelection(ctx, this.world.selectedEntity, elapsed);
@@ -281,20 +282,43 @@ class AetherisRenderer {
   }
 
   drawFlora(ctx, daylight, elapsed, eclipse = 0) {
-    const glowBoost = Math.min(1.25, 0.65 + (1 - daylight) * 0.35 + eclipse * 0.4);
+    const glowBoost = Math.min(1.3, 0.65 + (1 - daylight) * 0.35 + eclipse * 0.42);
     for (const f of this.world.flora) {
-      const r = 2 + (f.energy / 100) * 4.2 + eclipse * 0.9;
-      const p = 0.84 + 0.16 * Math.sin(elapsed * 2 + f.phase);
-      if (eclipse > 0.25) {
-        ctx.fillStyle = `hsla(${f.hue}, 95%, 78%, ${(0.18 * eclipse).toFixed(2)})`;
+      const g = f.genome;
+      const sizeMul = g ? g.size : 1;
+      const glowMul = g ? g.glowRadius : 1;
+      const isRare = Boolean(g && (g.rare || g.gen >= 3));
+      const r = (2 + (f.energy / 100) * 4.0) * sizeMul + eclipse * 0.85;
+      const p = 0.85 + 0.15 * Math.sin(elapsed * 2.1 + f.phase);
+
+      // 生物荧光外晕（性能优化：普通株使用轻量半透明圆，稀有/日食使用加强光晕）
+      if (isRare || eclipse > 0.25 || glowMul > 1.2) {
+        ctx.fillStyle = `hsla(${f.hue}, 94%, 76%, ${(Math.min(0.32, 0.13 * glowBoost + eclipse * 0.14)).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, r * 2.1 * p, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, r * (1.8 + glowMul * 0.55) * p, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = `hsla(${f.hue}, 82%, 70%, ${Math.min(1, 0.75 * glowBoost).toFixed(2)})`;
+
+      // 主孢体
+      ctx.fillStyle = `hsla(${f.hue}, 86%, ${isRare ? 76 : 70}%, ${Math.min(1, 0.78 * glowBoost).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(f.x, f.y, r * p, 0, Math.PI * 2);
       ctx.fill();
+
+      // 稀有/高世代光孢呈星芽花冠点缀
+      if (isRare && f.energy > 35) {
+        ctx.fillStyle = `hsla(${f.hue}, 98%, 90%, ${(0.82 * p).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, Math.max(1.1, r * 0.36), 0, Math.PI * 2);
+        ctx.fill();
+        if (this.camera.zoom >= 1.15 || (g && g.gen >= 3)) {
+          ctx.strokeStyle = `hsla(${f.hue}, 95%, 86%, 0.5)`;
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, r * 1.38 * p, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
     }
   }
 
@@ -581,9 +605,16 @@ class AetherisRenderer {
 
   drawWisps(ctx, elapsed) {
     for (const w of this.world.wisps) {
+      const g = w.genome;
+      const sizeMul = g ? g.size : 1;
+      const glowMul = g ? g.glowRadius : 1;
+      const finCount = g ? (g.finCount || 2) : 2;
+      const isRare = Boolean(g && (g.rare || g.gen >= 3));
+      const hue = w.hue;
+
       if (w.trail && w.trail.length > 1) {
-        ctx.strokeStyle = `hsla(${w.hue}, 90%, 76%, 0.28)`;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `hsla(${hue}, 92%, 78%, ${(isRare ? 0.36 : 0.25).toFixed(2)})`;
+        ctx.lineWidth = (isRare ? 1.85 : 1.35) * Math.min(1.25, sizeMul);
         ctx.beginPath();
         ctx.moveTo(w.trail[0].x, w.trail[0].y);
         for (let i = 1; i < w.trail.length; i++) {
@@ -591,30 +622,120 @@ class AetherisRenderer {
         }
         ctx.stroke();
       }
-      const r = 4 * (0.84 + 0.16 * Math.sin(elapsed * 4 + w.phase));
-      ctx.fillStyle = `hsla(${w.hue}, 92%, 82%, 0.85)`;
+
+      const r = 4.1 * sizeMul * (0.86 + 0.14 * Math.sin(elapsed * 4.1 + w.phase));
+      const heading = Math.atan2(w.vy || 0, w.vx || 1);
+
+      // 生物荧光外晕
+      const auraR = r * (2.1 + glowMul * 0.9);
+      const aura = ctx.createRadialGradient(w.x, w.y, r * 0.2, w.x, w.y, auraR);
+      aura.addColorStop(0, `hsla(${hue}, 96%, 82%, ${(isRare ? 0.56 : 0.36).toFixed(2)})`);
+      aura.addColorStop(1, `hsla(${hue}, 92%, 72%, 0)`);
+      ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(w.x, w.y, r, 0, Math.PI * 2);
+      ctx.arc(w.x, w.y, auraR, 0, Math.PI * 2);
       ctx.fill();
+
+      // 基因驱动尾须触手
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.rotate(heading);
+      ctx.strokeStyle = `hsla(${hue}, 94%, 84%, ${isRare ? 0.72 : 0.52})`;
+      ctx.lineWidth = isRare ? 1.15 : 0.95;
+      for (let f = 0; f < finCount; f++) {
+        const spread = (f - (finCount - 1) / 2) * (r * 0.62);
+        const sway = Math.sin(elapsed * 6.2 + w.phase + f * 1.4) * (2.1 + glowMul * 0.7);
+        const len = r * (2.0 + finCount * 0.22);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.55, spread * 0.45);
+        ctx.quadraticCurveTo(-len * 0.55, spread + sway * 0.6, -len, spread * 0.85 + sway);
+        ctx.stroke();
+      }
+
+      // 水母伞盖主体
+      ctx.fillStyle = `hsla(${hue}, 92%, ${isRare ? 86 : 80}%, 0.92)`;
+      ctx.beginPath();
+      ctx.ellipse(r * 0.1, 0, r * 1.08, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 内核星点
+      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.beginPath();
+      ctx.arc(r * 0.28, -r * 0.15, Math.max(1.0, r * 0.34), 0, Math.PI * 2);
+      ctx.fill();
+
+      // 稀有或高世代双层光环
+      if (isRare) {
+        ctx.strokeStyle = `hsla(${hue}, 98%, 88%, 0.55)`;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const selected = this.world.selectedEntity === w;
+      if (selected || (this.camera.zoom >= 1.35 && isRare)) {
+        ctx.font = "9.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.fillStyle = selected ? "#fff4c8" : `hsla(${hue}, 95%, 88%, 0.85)`;
+        ctx.textAlign = "center";
+        ctx.fillText(`G${g ? g.gen : 1} · ${w.subspecies || w.name}`, w.x, w.y - r * 2.2 - 3);
+      }
     }
   }
 
   drawShardwings(ctx, elapsed) {
     for (const s of this.world.shardwings) {
+      const g = s.genome;
+      const sizeMul = g ? g.size : 1;
+      const hue = s.hue !== undefined ? s.hue : 340;
+      const isRare = Boolean(g && (g.rare || g.gen >= 2));
       const ang = Math.atan2(s.vy, s.vx);
-      const flap = Math.sin(elapsed * 12 + s.phase) * 1.5;
+      const flap = Math.sin(elapsed * 12 + s.phase) * 1.6 * sizeMul;
+
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(ang);
-      ctx.fillStyle = "#ff6e9c";
+      ctx.scale(sizeMul, sizeMul);
+
+      if (isRare) {
+        const wingGlow = ctx.createRadialGradient(0, 0, 1, 0, 0, 15);
+        wingGlow.addColorStop(0, `hsla(${hue}, 96%, 76%, 0.34)`);
+        wingGlow.addColorStop(1, `hsla(${hue}, 92%, 70%, 0)`);
+        ctx.fillStyle = wingGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = `hsl(${hue}, 90%, ${isRare ? 72 : 68}%)`;
       ctx.beginPath();
-      ctx.moveTo(7, 0);
-      ctx.lineTo(-5, -5 + flap);
-      ctx.lineTo(-2, 0);
-      ctx.lineTo(-5, 5 - flap);
+      ctx.moveTo(8, 0);
+      ctx.lineTo(-5.5, -5.8 + flap);
+      ctx.lineTo(-2.2, 0);
+      ctx.lineTo(-5.5, 5.8 - flap);
       ctx.closePath();
       ctx.fill();
+
+      // 晶翼脊线高光（稀有/高世代更醒目）
+      ctx.strokeStyle = isRare ? `hsla(${hue}, 100%, 92%, 0.85)` : "rgba(255, 240, 248, 0.45)";
+      ctx.lineWidth = isRare ? 1.1 : 0.75;
+      ctx.beginPath();
+      ctx.moveTo(6.5, 0);
+      ctx.lineTo(-3.5, -3.5 + flap * 0.65);
+      ctx.moveTo(6.5, 0);
+      ctx.lineTo(-3.5, 3.5 - flap * 0.65);
+      ctx.stroke();
+
       ctx.restore();
+
+      const selected = this.world.selectedEntity === s;
+      if (selected || (this.camera.zoom >= 1.4 && isRare)) {
+        ctx.font = "9.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.fillStyle = selected ? "#fff4c8" : `hsla(${hue}, 96%, 88%, 0.86)`;
+        ctx.textAlign = "center";
+        ctx.fillText(`G${g ? g.gen : 1} · ${s.subspecies || s.name}`, s.x, s.y - 12 * sizeMul);
+      }
     }
   }
 
@@ -663,11 +784,38 @@ class AetherisRenderer {
   drawPulses(ctx) {
     for (const p of this.world.pulses) {
       const rgb = p.color || "92, 225, 230";
-      ctx.strokeStyle = `rgba(${rgb}, ${(p.alpha * 0.85).toFixed(3)})`;
-      ctx.lineWidth = 2.4;
+      if (p.isPrism) {
+        ctx.strokeStyle = `rgba(212, 148, 255, ${(p.alpha * 0.88).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 214, 130, ${(p.alpha * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 0.78, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = `rgba(${rgb}, ${(p.alpha * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  drawGeneSparks(ctx, elapsed) {
+    for (const sp of this.world.geneSparks || []) {
+      const alpha = Math.max(0, Math.min(1, sp.life / sp.maxLife));
+      const twinkle = 0.72 + 0.28 * Math.sin(elapsed * 9 + sp.phase);
+      ctx.fillStyle = `hsla(${sp.hue}, 96%, 82%, ${(alpha * 0.88 * twinkle).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(sp.x, sp.y, sp.r * (0.7 + alpha * 0.4), 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -890,11 +1038,13 @@ class AetherisRenderer {
       e.type === "whale" ? 56 :
       e.type === "obelisk" ? 34 :
       e.type === "settlement" ? 28 :
-      e.type === "skyship" ? 24 : 18;
+      e.type === "skyship" ? 24 :
+      e.type === "flora" ? 13 : 18;
     ctx.strokeStyle =
       e.type === "obelisk" && e.blessing ? e.blessing.color :
       e.type === "settlement" && e.emblemColor ? e.emblemColor :
       e.type === "skyship" ? (e.color || "#ffcf7c") :
+      e.genome ? e.genome.subColor :
       e.type === "starCrystal" ? "#ffcf7c" : "#5ce1e6";
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
