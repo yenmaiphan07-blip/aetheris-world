@@ -1,4 +1,4 @@
-// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 2 纪元 · 星陨神谕 · 遗迹觉醒）
+// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 3 纪元 · 云帆星港 · 万邦灯节）
 
 class AetherisRenderer {
   constructor(canvas, world) {
@@ -154,10 +154,12 @@ class AetherisRenderer {
     this.drawWhales(ctx, elapsed);
     this.drawFlora(ctx, daylight, elapsed, eclipse);
     this.drawStarCrystals(ctx, elapsed);
+    this.drawTradeRoutes(ctx, elapsed);
     this.drawObelisks(ctx, daylight, elapsed, eclipse);
     this.drawSettlements(ctx, daylight, elapsed);
     this.drawKin(ctx);
     this.drawWisps(ctx, elapsed);
+    this.drawAirships(ctx, elapsed);
     this.drawShardwings(ctx, elapsed);
     this.drawLanterns(ctx, elapsed);
     this.drawRain(ctx);
@@ -328,6 +330,51 @@ class AetherisRenderer {
     }
   }
 
+  drawTradeRoutes(ctx, elapsed) {
+    const festival = this.world.festivalFactor || 0;
+    for (const route of this.world.tradeRoutes || []) {
+      const mid = this.world.sampleRoutePoint(route, 0.5, 0);
+      if (!mid) continue;
+      const { a, b, cx, cy } = mid;
+      const alphaBase = Math.min(0.65, 0.16 + route.level * 0.08 + festival * 0.22);
+      const rgb = route.level >= 3 || festival > 0.25 ? "255, 218, 128" : (route.level === 2 ? "255, 198, 118" : "150, 218, 255");
+
+      ctx.save();
+      // 柔和航道底晕
+      ctx.strokeStyle = `rgba(${rgb}, ${(alphaBase * 0.36).toFixed(3)})`;
+      ctx.lineWidth = route.level >= 2 ? 3.8 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+      ctx.stroke();
+
+      // 虚线星辉航标弧
+      ctx.strokeStyle = `rgba(${rgb}, ${alphaBase.toFixed(3)})`;
+      ctx.lineWidth = route.level >= 3 ? 1.7 : 1.15;
+      ctx.setLineDash(route.level >= 3 ? [8, 5] : [4, 7]);
+      ctx.lineDashOffset = -elapsed * (12 + route.level * 4);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 双向流动商贸微光点
+      const moteCount = route.level >= 2 ? 3 : 2;
+      for (let i = 0; i < moteCount; i++) {
+        const phase = (route.flowPhase * 0.22 + i / moteCount) % 1;
+        const u = i % 2 === 0 ? phase : 1 - phase;
+        const pt = this.world.sampleRoutePoint(route, u, 0);
+        if (!pt) continue;
+        ctx.fillStyle = `rgba(255, 238, 186, ${(0.5 + festival * 0.35).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 1.5 + festival * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   drawObelisks(ctx, daylight, elapsed, eclipse = 0) {
     for (const ob of this.world.obelisks || []) {
       const glow = ob.awake ? 1 : ob.glow;
@@ -435,47 +482,85 @@ class AetherisRenderer {
   }
 
   drawSettlements(ctx, daylight, elapsed) {
+    const festival = this.world.festivalFactor || 0;
     for (const st of this.world.settlements) {
       const r = 11 + st.tier * 5;
       const pulse = 1 + 0.08 * Math.sin(elapsed * 2.6 + st.pulse);
-      const aura = ctx.createRadialGradient(st.x, st.y, 2, st.x, st.y, r * 1.9);
-      aura.addColorStop(0, "rgba(255, 206, 118, 0.38)");
-      aura.addColorStop(1, "rgba(255, 206, 118, 0)");
+      const guild = st.guild || { color: "#ffbe6b", rgb: "255, 190, 107" };
+      const auraR = r * (1.9 + festival * 0.75);
+      const aura = ctx.createRadialGradient(st.x, st.y, 2, st.x, st.y, auraR);
+      aura.addColorStop(0, `rgba(${guild.rgb}, ${(0.34 + festival * 0.24).toFixed(3)})`);
+      aura.addColorStop(1, `rgba(${guild.rgb}, 0)`);
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(st.x, st.y, r * 1.9 * pulse, 0, Math.PI * 2);
+      ctx.arc(st.x, st.y, auraR * pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = "rgba(255, 204, 108, 0.62)";
-      ctx.lineWidth = 1.8;
+      // 派系外环徽章
+      ctx.strokeStyle = `rgba(${guild.rgb}, ${(0.58 + festival * 0.3).toFixed(2)})`;
+      ctx.lineWidth = 1.8 + festival * 0.6;
       ctx.beginPath();
       ctx.arc(st.x, st.y, r, 0, Math.PI * 2);
       ctx.stroke();
 
+      // 祭典庆光虚环
+      if (festival > 0.08) {
+        ctx.save();
+        ctx.translate(st.x, st.y);
+        ctx.rotate(elapsed * 0.45 + st.pulse);
+        ctx.strokeStyle = `rgba(255, 232, 168, ${(0.5 * festival).toFixed(2)})`;
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
       // 阶数光塔卫星点
       for (let i = 0; i < st.tier; i++) {
         const ang = (i * Math.PI * 2) / st.tier + elapsed * 0.35;
-        ctx.fillStyle = "rgba(255, 232, 175, 0.85)";
+        ctx.fillStyle = "rgba(255, 232, 175, 0.9)";
         ctx.beginPath();
-        ctx.arc(st.x + Math.cos(ang) * (r * 0.65), st.y + Math.sin(ang) * (r * 0.65), 1.8, 0, Math.PI * 2);
+        ctx.arc(st.x + Math.cos(ang) * (r * 0.65), st.y + Math.sin(ang) * (r * 0.65), 1.9, 0, Math.PI * 2);
         ctx.fill();
       }
 
+      // 中心主灯塔
       ctx.fillStyle = "#ffd37a";
       ctx.beginPath();
       ctx.arc(st.x, st.y, 3.6 + st.tier * 0.8, 0, Math.PI * 2);
       ctx.fill();
 
+      // 派系菱形徽记（位于名称左侧）
+      const labelY = st.y - r - 6;
+      ctx.fillStyle = guild.color;
+      ctx.beginPath();
+      ctx.moveTo(st.x, labelY - 17);
+      ctx.lineTo(st.x + 3.5, labelY - 13.5);
+      ctx.lineTo(st.x, labelY - 10);
+      ctx.lineTo(st.x - 3.5, labelY - 13.5);
+      ctx.closePath();
+      ctx.fill();
+
       ctx.font = "11px 'PingFang SC', 'Microsoft YaHei', sans-serif";
-      ctx.fillStyle = "rgba(244, 249, 255, 0.92)";
+      ctx.fillStyle = "rgba(244, 249, 255, 0.94)";
       ctx.textAlign = "center";
-      ctx.fillText(st.name, st.x, st.y - r - 6);
+      ctx.fillText(st.name, st.x, labelY);
     }
   }
 
   drawKin(ctx) {
     for (const k of this.world.kin) {
-      ctx.fillStyle = k.carrying > 0 ? "#5ce1e6" : (k.state === "遗迹朝圣" ? "#d5b8ff" : "#ffbe6b");
+      ctx.fillStyle =
+        k.carrying > 0
+          ? "#5ce1e6"
+          : k.state === "遗迹朝圣"
+          ? "#d5b8ff"
+          : k.state === "祭典欢歌"
+          ? "#ffe094"
+          : "#ffbe6b";
       ctx.beginPath();
       ctx.arc(k.x, k.y, 2.3, 0, Math.PI * 2);
       ctx.fill();
@@ -499,6 +584,101 @@ class AetherisRenderer {
       ctx.beginPath();
       ctx.arc(w.x, w.y, r, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  drawAirships(ctx, elapsed) {
+    const festival = this.world.festivalFactor || 0;
+    for (const ship of this.world.airships || []) {
+      const guild = ship.guild || { color: "#ffbe6b", rgb: "255, 190, 107" };
+      const boosted = ship.tailwindTimer > 0 || festival > 0.25;
+      const bob = Math.sin(elapsed * 2.8 + ship.phase) * 1.4;
+
+      // 金色/派系尾迹
+      if (ship.trail && ship.trail.length > 1) {
+        const tail = ship.trail[0];
+        const grad = ctx.createLinearGradient(tail.x, tail.y, ship.x, ship.y);
+        grad.addColorStop(0, `rgba(${guild.rgb}, 0)`);
+        grad.addColorStop(1, boosted ? "rgba(255, 232, 152, 0.78)" : `rgba(${guild.rgb}, 0.55)`);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = boosted ? 2.6 : 1.7;
+        ctx.beginPath();
+        ctx.moveTo(tail.x, tail.y);
+        for (let i = 1; i < ship.trail.length; i++) ctx.lineTo(ship.trail[i].x, ship.trail[i].y);
+        ctx.stroke();
+      }
+
+      // 投影浮空阴影
+      ctx.fillStyle = "rgba(4, 9, 20, 0.38)";
+      ctx.beginPath();
+      ctx.ellipse(ship.x + 3, ship.y + 11, 7.5, 3, ship.angle, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(ship.x, ship.y + bob);
+
+      // 柔光外晕
+      const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, boosted ? 19 : 14);
+      halo.addColorStop(0, `rgba(${guild.rgb}, ${boosted ? 0.55 : 0.36})`);
+      halo.addColorStop(1, `rgba(${guild.rgb}, 0)`);
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, boosted ? 19 : 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(ship.angle);
+      const sailBillow = Math.sin(elapsed * 4.2 + ship.phase) * 0.9;
+
+      // 左右半透明光帆
+      ctx.fillStyle = `rgba(${guild.rgb}, 0.72)`;
+      ctx.strokeStyle = "rgba(255, 245, 214, 0.85)";
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(2, -1);
+      ctx.quadraticCurveTo(-2, -10 - sailBillow, -7, -6.5);
+      ctx.lineTo(-4, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(2, 1);
+      ctx.quadraticCurveTo(-2, 10 + sailBillow, -7, 6.5);
+      ctx.lineTo(-4, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 舟体
+      ctx.fillStyle = "#ffe5ae";
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.quadraticCurveTo(2, -3.2, -8, -1.8);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(-8, 1.8);
+      ctx.quadraticCurveTo(2, 3.2, 9, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // 船首暖灯与船舱光晶
+      ctx.fillStyle = "#fff8dc";
+      ctx.beginPath();
+      ctx.arc(7.2, 0, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = guild.color;
+      ctx.beginPath();
+      ctx.arc(-1, 0, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // 放大观察或选中时显示船名
+      if (this.camera.zoom >= 1.25 || this.world.selectedEntity === ship) {
+        ctx.font = "10px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.fillStyle = "rgba(255, 244, 214, 0.92)";
+        ctx.textAlign = "center";
+        ctx.fillText(ship.name, ship.x, ship.y + bob + 19);
+      }
     }
   }
 
@@ -667,8 +847,24 @@ class AetherisRenderer {
   }
 
   drawSelection(ctx, e, elapsed) {
-    const baseR = e.type === "whale" ? 56 : (e.type === "obelisk" ? 34 : (e.type === "settlement" ? 28 : 18));
-    ctx.strokeStyle = e.type === "obelisk" && e.blessing ? e.blessing.color : (e.type === "starCrystal" ? "#ffcf7c" : "#5ce1e6");
+    const baseR =
+      e.type === "whale"
+        ? 56
+        : e.type === "obelisk"
+        ? 34
+        : e.type === "settlement"
+        ? 28
+        : e.type === "airship"
+        ? 22
+        : 18;
+    ctx.strokeStyle =
+      e.type === "obelisk" && e.blessing
+        ? e.blessing.color
+        : (e.type === "airship" || e.type === "settlement") && e.guild
+        ? e.guild.color
+        : e.type === "starCrystal"
+        ? "#ffcf7c"
+        : "#5ce1e6";
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();

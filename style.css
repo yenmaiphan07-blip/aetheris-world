@@ -186,6 +186,7 @@ html, body {
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
+.dot.airship { background: #ffd27d; box-shadow: 0 0 8px #ffae52; clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); width: 10px; height: 8px; }
 
 .controls-group {
   display: flex;
@@ -584,7 +585,8 @@ html, body {
   opacity: 0;
 }
 
-.blessing-chip {
+.blessing-chip,
+.guild-chip {
   display: inline-block;
   margin-top: 5px;
   padding: 2px 8px;
@@ -593,6 +595,13 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
+}
+
+.btn.festival-live {
+  background: linear-gradient(135deg, rgba(255, 190, 107, 0.32), rgba(182, 140, 255, 0.28));
+  border-color: var(--accent-amber);
+  color: #fff6de;
+  box-shadow: 0 0 16px rgba(255, 190, 107, 0.38);
 }
 
 @media (max-width: 900px) {
