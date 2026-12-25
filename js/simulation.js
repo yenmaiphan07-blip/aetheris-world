@@ -57,6 +57,18 @@ const NAME_SYLLABLES_A = ["汐", "璃", "星", "岚", "微", "青", "澄", "霜"
 const NAME_SYLLABLES_B = ["羽", "光", "澜", "影", "歌", "芽", "露", "尘", "舟", "心", "辉", "音", "汐", "铃"];
 const SETTLEMENT_PREFIX = ["明汐", "青冥", "星港", "浮光", "琥珀", "霁云", "晶湾", "流萤", "苍穹", "织光"];
 const SETTLEMENT_SUFFIX = ["营地", "村落", "晶塔城"];
+const SETTLEMENT_FACTIONS = [
+  { id: "star", label: "观星派", color: "#b68cff", rgb: "182, 140, 255", bonus: "遗迹共鸣与夜航灯辉" },
+  { id: "flora", label: "耕光派", color: "#5ee6a8", rgb: "94, 230, 168", bonus: "光孢采集与灵藻丰产" },
+  { id: "sail", label: "航行派", color: "#5ce1e6", rgb: "92, 225, 230", bonus: "商艇航速与跨岛通商" }
+];
+const AIRSHIP_NAMES = ["流萤", "曦帆", "星槎", "岚羽", "云溯", "霁航", "曜舟", "汐风", "澄翼", "青岚", "晶帆", "晨渡"];
+const SPECIALTY_BY_BIOME = {
+  "灰烬玄武峰": "星陨玄器",
+  "绯红林冠": "绯木浮雕",
+  "浮光苔原": "灵藻织物",
+  "星尘浅滩": "汐珀香灯"
+};
 const SEASONS = ["萌芽季", "炽光季", "霜晶季", "星寂季"];
 const OBELISK_NAMES = ["折星碑", "沧溟祭坛", "曜辉尖塔", "霁云圣柱", "青冥铭石", "溯光古碣"];
 const OBELISK_BLESSINGS = [
@@ -78,10 +90,12 @@ const WHISPERS = {
   wisp: ["双日的潮汐正在呼唤远方的光孢……", "乘着青冥月的微风漂流真安心。", "刚才那阵灵雨的味道像碎裂的星尘。", "要离那些红色晶翼远一点才行。"],
   shardwing: ["高空的风流清晰地映出下方游弋的微光。", "双翼划过极光时，水晶会发出低鸣。", "巡视群岛是掠影一族古老的本能。", "今日的猎场比昨日更加丰饶。"],
   kin: ["我们在高处筑起灯塔，这样双星就能看见我们。", "把今日的潮汐刻进光晶石碑里吧。", "听说海那边的岛屿也亮起了温暖的火光。", "每当极光垂落，长老便会讲述创世之夜的故事。", "远古方尖碑的低鸣，仿佛在指引我们追寻星辰。"],
-  settlement: ["穹顶晶塔正柔和地汇聚着潮汐灵能。", "广场上的光晶炉火昼夜不息，照亮归途。", "微民们正在观测青冥月的轨道偏角。"],
+  settlement: ["穹顶晶塔正柔和地汇聚着潮汐灵能。", "广场上的光晶炉火昼夜不息，照亮归途。", "港口挂起了引航灯笼，静候对岸光帆归港。"],
   whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。"],
   obelisk: ["冰冷的碑身深处，沉睡着微弱的星辰回响……", "若以星潮脉动叩击，或许能听见旧纪元的吟唱。", "风蚀的符文等待着双星交汇或微民的脚步。"],
-  starCrystal: ["从苍穹坠落的炽热碎片，仍在散发清越的星辉。", "微民将其采回城邦，可凝炼为双倍的光晶能量。"]
+  starCrystal: ["从苍穹坠落的炽热碎片，仍在散发清越的星辉。", "微民将其采回城邦，可凝炼为双倍的光晶能量。"],
+  airship: ["光帆借着高空潮汐鼓荡，把温暖的晶辉带往对岸。", "下方沧溟蔚蓝如镜，我们的金色航迹正连接起群岛。", "船舱里封存着岛屿特产，入港时要敲响三声引航铃。"],
+  pioneerAirship: ["驶向未知的浮空苔原，为筑光微民点亮新的灯塔。", "船头悬着先祖传下的星灯，在风中寻找宜居的彼岸。"]
 };
 
 class AetherisWorld {
@@ -107,8 +121,8 @@ class AetherisWorld {
 
     this.flora = []; this.wisps = []; this.shardwings = [];
     this.kin = []; this.settlements = []; this.whales = [];
-    this.obelisks = []; this.starCrystals = [];
-    this.meteors = []; this.meteorImpacts = [];
+    this.obelisks = []; this.starCrystals = []; this.airships = [];
+    this.meteors = []; this.meteorImpacts = []; this.floatTexts = [];
     this.rainZones = []; this.raindrops = []; this.pulses = [];
     this.lanterns = []; this.stars = []; this.clouds = [];
     this.chronicles = []; this.history = [];
@@ -122,6 +136,9 @@ class AetherisWorld {
     this.eclipseFactor = 0;
     this.ambientMeteorTimer = 9;
     this.lanternTimer = 0;
+    this.tradeCount = 0;
+    this.formalTradeOpened = false;
+    this.shipIdCounter = 1;
 
     this.generateStars();
     this.generateClouds();
@@ -129,6 +146,7 @@ class AetherisWorld {
     this.generateObelisks();
     this.seedInitialLife();
     this.spawnWhale();
+    this.addChronicle("云帆航纪开启：微民立起派系徽旗，第一艘光帆轻艇驶入灵海航线。", true);
     this.addChronicle("星陨神谕降世：远古星辰方尖碑在群岛深处静候唤醒。", true);
     this.addChronicle("创世纪开启：双星「琥珀阳」与「青冥月」照亮浮空群岛。", true);
   }
@@ -140,7 +158,13 @@ class AetherisWorld {
     scalePos(this.flora); scalePos(this.wisps); scalePos(this.shardwings); scalePos(this.kin);
     scalePos(this.settlements); scalePos(this.obelisks); scalePos(this.starCrystals);
     scalePos(this.rainZones); scalePos(this.lanterns); scalePos(this.whales);
-    scalePos(this.meteorImpacts);
+    scalePos(this.meteorImpacts); scalePos(this.floatTexts);
+    for (const s of this.airships) {
+      s.startX *= sx; s.startY *= sy; s.cpX *= sx; s.cpY *= sy;
+      s.targetX *= sx; s.targetY *= sy; s.x *= sx; s.y *= sy;
+      s.routeDist = Math.hypot(s.targetX - s.startX, s.targetY - s.startY);
+      if (s.trail) { for (const pt of s.trail) { pt.x *= sx; pt.y *= sy; } }
+    }
     for (const m of this.meteors) {
       m.sx *= sx; m.sy *= sy; m.tx *= sx; m.ty *= sy; m.x *= sx; m.y *= sy;
       if (m.trail) { for (const pt of m.trail) { pt.x *= sx; pt.y *= sy; } }
@@ -220,9 +244,19 @@ class AetherisWorld {
     for (let i = 0; i < 6; i++) this.spawnShardwing(this.rng.range(this.width * 0.1, this.width * 0.9), this.rng.range(this.height * 0.1, this.height * 0.9));
     const candidates = this.landPoints.filter((p) => p.e >= 0.48 && p.e <= 0.66);
     if (candidates.length > 0) {
-      const first = this.rng.pick(candidates); this.foundSettlement(first.x, first.y);
-      const far = candidates.filter((p) => Math.hypot(p.x - first.x, p.y - first.y) > Math.min(this.width, this.height) * 0.28);
-      if (far.length > 0) { const second = this.rng.pick(far); this.foundSettlement(second.x, second.y); }
+      const first = this.rng.pick(candidates);
+      this.foundSettlement(first.x, first.y, { initialLight: 42 });
+      let far = candidates.filter((p) => Math.hypot(p.x - first.x, p.y - first.y) > Math.min(this.width, this.height) * 0.28);
+      if (far.length === 0) {
+        far = candidates.filter((p) => Math.hypot(p.x - first.x, p.y - first.y) > 120);
+      }
+      if (far.length > 0) {
+        const second = this.rng.pick(far);
+        this.foundSettlement(second.x, second.y, { initialLight: 42 });
+      }
+    }
+    if (this.settlements.length >= 2) {
+      this.launchAirship(this.settlements[0], this.settlements[1], "scout", { initialProgress: 0.26, silent: true });
     }
   }
 
@@ -252,13 +286,36 @@ class AetherisWorld {
     return w;
   }
 
-  foundSettlement(x, y) {
+  foundSettlement(x, y, options = {}) {
     if (this.settlements.length >= 8) return null;
-    const prefix = this.rng.pick(SETTLEMENT_PREFIX);
-    const settlement = { id: this.entityIdCounter++, type: "settlement", baseName: prefix, name: `${prefix}${SETTLEMENT_SUFFIX[0]}`, x, y, tier: 1, lightStored: 25, age: 0, pulse: this.rng.range(0, Math.PI * 2), whisper: this.rng.pick(WHISPERS.settlement) };
+    const usedPrefixes = new Set(this.settlements.map((s) => s.baseName));
+    const available = SETTLEMENT_PREFIX.filter((p) => !usedPrefixes.has(p));
+    const prefix = this.rng.pick(available.length > 0 ? available : SETTLEMENT_PREFIX);
+    const faction = SETTLEMENT_FACTIONS[this.settlements.length % SETTLEMENT_FACTIONS.length];
+    const biome = this.sampleBiome(x, y);
+    const specialty = SPECIALTY_BY_BIOME[biome] || "星潮琉璃";
+    const settlement = {
+      id: this.entityIdCounter++,
+      type: "settlement",
+      baseName: prefix,
+      name: `${prefix}${SETTLEMENT_SUFFIX[0]}`,
+      x,
+      y,
+      tier: 1,
+      lightStored: options.initialLight != null ? options.initialLight : 25,
+      age: 0,
+      pulse: this.rng.range(0, Math.PI * 2),
+      faction,
+      specialty,
+      tradesCompleted: 0,
+      dispatchCooldown: this.rng.range(4, 9),
+      whisper: this.rng.pick(WHISPERS.settlement)
+    };
     this.settlements.push(settlement);
     for (let i = 0; i < 4; i++) this.spawnKin(x + this.rng.range(-18, 18), y + this.rng.range(-18, 18), settlement.id);
-    this.addChronicle(`筑光微民在${this.sampleBiome(x, y)}点亮了新聚落「${settlement.name}」。`, true);
+    if (!options.silent) {
+      this.addChronicle(`筑光微民【${faction.label}】在${biome}点亮了新聚落「${settlement.name}」（特产：${specialty}）。`, true);
+    }
     return settlement;
   }
 
@@ -457,6 +514,16 @@ class AetherisWorld {
         w.energy = Math.min(w.maxEnergy, w.energy + 22); w.vx += ((w.x - x) / d) * 38; w.vy += ((w.y - y) / d) * 38;
       }
     }
+    let boostedShips = 0;
+    for (const s of this.airships) {
+      if (Math.hypot(s.x - x, s.y - y) < 220) {
+        boostedShips++;
+        s.boostTimer = 7.5;
+        s.cargo += 6;
+        s.state = "顺风加护";
+        this.addFloatText(s.x, s.y - 14, "顺风加护 +6", "#7ff0ff");
+      }
+    }
     let resonated = 0;
     for (const ob of this.obelisks) {
       if (Math.hypot(ob.x - x, ob.y - y) < 230) {
@@ -472,8 +539,337 @@ class AetherisWorld {
     }
     if (resonated > 0) {
       this.addChronicle(`星潮脉动叩响了${this.sampleBiome(x, y)}附近的远古方尖碑。`);
+    } else if (boostedShips > 0) {
+      this.addChronicle(`星潮脉动化作高空季风，为 ${boostedShips} 艘光帆飞艇送去顺风加护！`);
     } else {
       this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，灵能涟漪扩散四方。`);
+    }
+  }
+
+  addFloatText(x, y, text, color = "#ffe49c") {
+    if (this.floatTexts.length >= 18) this.floatTexts.shift();
+    this.floatTexts.push({ x, y, text, color, life: 2.5, maxLife: 2.5 });
+  }
+
+  computeAirshipCurve(sx, sy, tx, ty, curveSign = 1) {
+    const dx = tx - sx;
+    const dy = ty - sy;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / dist;
+    const ny = dx / dist;
+    const bend = Math.min(92, Math.max(28, dist * 0.18)) * curveSign;
+    return {
+      cpX: (sx + tx) * 0.5 + nx * bend,
+      cpY: (sy + ty) * 0.5 + ny * bend,
+      dist
+    };
+  }
+
+  launchAirship(origin, target, kind = "auto", options = {}) {
+    if (!origin || !target) return null;
+    if (this.airships.length >= 12 && !options.force) return null;
+    const isPioneer = kind === "pioneer";
+    const resolvedKind = isPioneer
+      ? "pioneer"
+      : kind === "auto"
+      ? (origin.tier >= 2 && target.tier >= 2 ? "trade" : "scout")
+      : kind;
+
+    const sx = origin.x;
+    const sy = origin.y;
+    const tx = target.x;
+    const ty = target.y;
+    const curve = this.computeAirshipCurve(sx, sy, tx, ty, 1);
+    const baseSpeed = resolvedKind === "trade" ? this.rng.range(42, 50) : (resolvedKind === "pioneer" ? 36 : this.rng.range(30, 36));
+    const factionBonus = origin.faction && origin.faction.id === "sail" ? 1.16 : 1;
+    const cargo = resolvedKind === "trade"
+      ? Math.floor(this.rng.range(22, 34))
+      : resolvedKind === "pioneer"
+      ? 45
+      : Math.floor(this.rng.range(10, 17));
+    const prefix = this.rng.pick(AIRSHIP_NAMES);
+    const shipName = resolvedKind === "pioneer"
+      ? `${prefix}拓荒舟`
+      : resolvedKind === "trade"
+      ? `${prefix}商艇`
+      : `${prefix}轻艇`;
+
+    const progress = options.initialProgress != null ? Math.max(0, Math.min(0.9, options.initialProgress)) : 0;
+    const mt = 1 - progress;
+    const x = mt * mt * sx + 2 * mt * progress * curve.cpX + progress * progress * tx;
+    const y = mt * mt * sy + 2 * mt * progress * curve.cpY + progress * progress * ty;
+    const vx = 2 * mt * (curve.cpX - sx) + 2 * progress * (tx - curve.cpX);
+    const vy = 2 * mt * (curve.cpY - sy) + 2 * progress * (ty - curve.cpY);
+
+    const trail = [];
+    if (progress > 0.02) {
+      const steps = 10;
+      for (let i = steps; i >= 1; i--) {
+        const ptT = Math.max(0, progress - i * 0.018);
+        const pmt = 1 - ptT;
+        trail.push({
+          x: pmt * pmt * sx + 2 * pmt * ptT * curve.cpX + ptT * ptT * tx,
+          y: pmt * pmt * sy + 2 * pmt * ptT * curve.cpY + ptT * ptT * ty
+        });
+      }
+    }
+
+    const ship = {
+      id: this.entityIdCounter++,
+      shipNo: this.shipIdCounter++,
+      type: "airship",
+      kind: resolvedKind,
+      name: shipName,
+      originId: origin.id,
+      originName: origin.name,
+      targetId: isPioneer ? null : target.id,
+      targetName: isPioneer ? `${this.sampleBiome(tx, ty)}新址` : target.name,
+      faction: origin.faction || SETTLEMENT_FACTIONS[0],
+      specialty: origin.specialty || "星潮琉璃",
+      cargo,
+      startX: sx,
+      startY: sy,
+      cpX: curve.cpX,
+      cpY: curve.cpY,
+      targetX: tx,
+      targetY: ty,
+      routeDist: curve.dist,
+      x,
+      y,
+      angle: Math.atan2(vy, vx),
+      progress,
+      speed: baseSpeed * factionBonus,
+      boostTimer: 0,
+      trail,
+      trailAccum: 0,
+      lanternTimer: 0,
+      phase: this.rng.range(0, Math.PI * 2),
+      age: 0,
+      state: isPioneer ? "拓荒远航" : (resolvedKind === "trade" ? "跨岛商运" : "巡风通航"),
+      whisper: this.rng.pick(isPioneer ? WHISPERS.pioneerAirship : WHISPERS.airship)
+    };
+    this.airships.push(ship);
+    if (!options.silent) {
+      this.pendingEvents.push({
+        type: "airship_launch",
+        title: isPioneer ? `⛵ 拓荒启航 · ${shipName}` : `⛵ 光帆启航 · ${shipName}`,
+        subtitle: isPioneer
+          ? `自「${origin.name}」驶向${ship.targetName}`
+          : `「${origin.name}」→「${ship.targetName}」（载货：${ship.specialty}）`,
+        showToast: Boolean(options.manual || isPioneer)
+      });
+    }
+    return ship;
+  }
+
+  dispatchAirshipAt(x, y) {
+    if (this.settlements.length === 0) {
+      const e = this.sampleElevation(x, y);
+      if (e >= 0.42 && e <= 0.78) {
+        const st = this.foundSettlement(x, y, { initialLight: 45 });
+        if (st) {
+          this.pulses.push({ x, y, radius: 8, maxRadius: 160, alpha: 0.9, color: st.faction.rgb });
+          this.pendingEvents.push({ type: "settlement_founded", title: `✦ 新聚落建立 · ${st.name}`, subtitle: `【${st.faction.label}】在此燃起第一簇光晶炉火` });
+        }
+      }
+      return null;
+    }
+
+    let nearest = this.settlements[0];
+    let nearestDist = Math.hypot(nearest.x - x, nearest.y - y);
+    for (const st of this.settlements) {
+      const d = Math.hypot(st.x - x, st.y - y);
+      if (d < nearestDist) { nearestDist = d; nearest = st; }
+    }
+
+    const elev = this.sampleElevation(x, y);
+    const isClearLand = elev >= 0.43 && elev <= 0.78 && nearestDist > 140;
+    if (isClearLand && this.settlements.length < 6) {
+      const pioneer = this.launchAirship(nearest, { x, y }, "pioneer", { manual: true, force: true });
+      if (pioneer) {
+        this.pulses.push({ x, y, radius: 6, maxRadius: 90, alpha: 0.85, color: "255, 224, 130" });
+        this.addChronicle(`造物主指引「${nearest.name}」派出【${pioneer.name}】，前往${pioneer.targetName}开拓新聚落！`, true);
+      }
+      return pioneer;
+    }
+
+    if (this.settlements.length < 2) {
+      this.addFloatText(nearest.x, nearest.y - 18, "需点选远方陆地派发拓荒舟", "#ffdf85");
+      return null;
+    }
+
+    const others = this.settlements.filter((s) => s.id !== nearest.id);
+    // Prefer destination closest to pointer if clicking away from nearest, else highest-tier/farthest
+    let target = others[0];
+    if (nearestDist > 85) {
+      let bestD = Infinity;
+      for (const o of others) {
+        const d = Math.hypot(o.x - x, o.y - y);
+        if (d < bestD) { bestD = d; target = o; }
+      }
+    } else {
+      target = others.reduce((best, o) => {
+        const scoreO = o.tier * 220 + Math.hypot(o.x - nearest.x, o.y - nearest.y);
+        const scoreB = best.tier * 220 + Math.hypot(best.x - nearest.x, best.y - nearest.y);
+        return scoreO > scoreB ? o : best;
+      }, others[0]);
+    }
+    const kind = nearest.tier >= 2 && target.tier >= 2 ? "trade" : "scout";
+    const ship = this.launchAirship(nearest, target, kind, { manual: true, force: true });
+    if (ship) {
+      this.pulses.push({ x: nearest.x, y: nearest.y, radius: 8, maxRadius: 120, alpha: 0.85, color: ship.faction.rgb });
+      this.addChronicle(`造物主催风启航：「${ship.name}」自「${nearest.name}」载着${ship.specialty}驶向「${target.name}」。`);
+    }
+    return ship;
+  }
+
+  updateAirships(dt, daylight) {
+    // Detect first formal Tier 2+ trade corridor milestone
+    const tier2Cities = this.settlements.filter((s) => s.tier >= 2);
+    if (!this.formalTradeOpened && tier2Cities.length >= 2) {
+      this.formalTradeOpened = true;
+      this.addChronicle(`云帆通商纪元到来：「${tier2Cities[0].name}」与「${tier2Cities[1].name}」率先贯通正式金色光帆商路！`, true);
+      this.pendingEvents.push({
+        type: "trade_route_open",
+        title: "⛵ 跨岛金色商路贯通",
+        subtitle: `「${tier2Cities[0].name}」⇄「${tier2Cities[1].name}」正式启用大型光帆商艇`
+      });
+    }
+
+    // Settlement autonomous dispatch
+    for (const st of this.settlements) {
+      st.dispatchCooldown = (st.dispatchCooldown || 0) - dt;
+      if (st.dispatchCooldown > 0) continue;
+      st.dispatchCooldown = st.tier >= 3 ? this.rng.range(9, 14) : st.tier === 2 ? this.rng.range(12, 18) : this.rng.range(18, 25);
+
+      // Autonomous pioneer colony ship when a city thrives
+      const hasPioneer = this.airships.some((s) => s.kind === "pioneer");
+      if (this.settlements.length < 6 && !hasPioneer && (st.tier >= 3 || (st.tier >= 2 && st.lightStored >= 165))) {
+        const minSpacing = Math.min(this.width, this.height) * 0.23;
+        const sites = this.landPoints.filter((pt) => {
+          if (pt.e < 0.46 || pt.e > 0.69) return false;
+          return this.settlements.every((other) => Math.hypot(other.x - pt.x, other.y - pt.y) > minSpacing);
+        });
+        if (sites.length > 0) {
+          const site = this.rng.pick(sites);
+          st.lightStored = Math.max(20, st.lightStored - 55);
+          const p = this.launchAirship(st, site, "pioneer");
+          if (p) {
+            this.addChronicle(`「${st.name}」整备出【${p.name}】，远航前往${p.targetName}开拓新聚落！`, true);
+            continue;
+          }
+        }
+      }
+
+      if (this.settlements.length < 2 || this.airships.length >= 10) continue;
+      const activeFromOrigin = this.airships.filter((s) => s.originId === st.id && s.kind !== "pioneer").length;
+      const cap = st.tier >= 3 ? 2 : (st.tier === 2 ? 2 : 1);
+      if (activeFromOrigin >= cap) continue;
+      if (st.tier === 1 && st.lightStored < 28) continue;
+
+      const targets = this.settlements.filter((o) => o.id !== st.id);
+      const target = this.rng.pick(targets);
+      if (target) {
+        this.launchAirship(st, target, "auto");
+      }
+    }
+
+    // Move airships along their Bezier routes
+    const isLanternTime = daylight < 0.28 || this.eclipseFactor > 0.35 || this.season === 3;
+    for (let i = this.airships.length - 1; i >= 0; i--) {
+      const s = this.airships[i];
+      s.age += dt;
+      s.phase += dt;
+      if (s.boostTimer > 0) {
+        s.boostTimer = Math.max(0, s.boostTimer - dt);
+        if (s.boostTimer <= 0 && s.state === "顺风加护") {
+          s.state = s.kind === "pioneer" ? "拓荒远航" : (s.kind === "trade" ? "跨岛商运" : "巡风通航");
+        }
+      }
+
+      let whaleBoost = 1;
+      for (const w of this.whales) {
+        if (Math.hypot(w.x - s.x, w.y - s.y) < 140) {
+          whaleBoost = 1.3;
+          break;
+        }
+      }
+
+      for (const ob of this.obelisks) {
+        if (!ob.awake && Math.hypot(ob.x - s.x, ob.y - s.y) < 130) {
+          ob.resonance = Math.min(100, ob.resonance + 2.1 * dt);
+          if (ob.resonance >= 100) this.awakenObelisk(ob, `「${s.name}」航鸣共鸣`);
+        }
+      }
+
+      const speedMult = (s.boostTimer > 0 ? 1.65 : 1) * whaleBoost;
+      s.progress += (s.speed * speedMult * dt) / Math.max(80, s.routeDist);
+      const t = Math.min(1, s.progress);
+      const mt = 1 - t;
+      s.x = mt * mt * s.startX + 2 * mt * t * s.cpX + t * t * s.targetX;
+      s.y = mt * mt * s.startY + 2 * mt * t * s.cpY + t * t * s.targetY;
+      const vx = 2 * mt * (s.cpX - s.startX) + 2 * t * (s.targetX - s.cpX);
+      const vy = 2 * mt * (s.cpY - s.startY) + 2 * t * (s.targetY - s.cpY);
+      s.angle = Math.atan2(vy, vx);
+
+      s.trailAccum += dt;
+      if (s.trailAccum >= 0.08) {
+        s.trailAccum = 0;
+        s.trail.push({ x: s.x, y: s.y });
+        if (s.trail.length > 22) s.trail.shift();
+      }
+
+      if (isLanternTime && s.kind !== "scout") {
+        s.lanternTimer -= dt;
+        if (s.lanternTimer <= 0) {
+          s.lanternTimer = 3.2;
+          this.spawnLantern(s.x, s.y, s.faction.color);
+        }
+      }
+
+      if (s.progress >= 1) {
+        this.airships.splice(i, 1);
+        if (s.kind === "pioneer") {
+          const tooClose = this.settlements.some((st) => Math.hypot(st.x - s.targetX, st.y - s.targetY) < 95);
+          if (!tooClose && this.settlements.length < 8) {
+            const newSt = this.foundSettlement(s.targetX, s.targetY, { initialLight: 36 });
+            if (newSt) {
+              this.pulses.push({ x: newSt.x, y: newSt.y, radius: 10, maxRadius: 210, alpha: 1, color: newSt.faction.rgb });
+              for (let l = 0; l < 5; l++) this.spawnLantern(newSt.x + this.rng.range(-18, 18), newSt.y, newSt.faction.color);
+              this.pendingEvents.push({
+                type: "settlement_founded",
+                title: `✦ 新城点亮 · ${newSt.name}`,
+                subtitle: `【${s.name}】抵达${this.sampleBiome(newSt.x, newSt.y)}，确立特产「${newSt.specialty}」`
+              });
+              if (this.selectedEntity === s) this.selectedEntity = newSt;
+              continue;
+            }
+          }
+          if (this.selectedEntity === s) this.selectedEntity = null;
+        } else {
+          const targetSt = this.settlements.find((st) => st.id === s.targetId);
+          const originSt = this.settlements.find((st) => st.id === s.originId);
+          if (targetSt) {
+            const diffFactionBonus = originSt && originSt.faction && targetSt.faction && originSt.faction.id !== targetSt.faction.id ? 6 : 0;
+            const diffSpecBonus = originSt && originSt.specialty !== targetSt.specialty ? 5 : 0;
+            const totalGain = s.cargo + diffFactionBonus + diffSpecBonus;
+            targetSt.lightStored += totalGain;
+            targetSt.tradesCompleted = (targetSt.tradesCompleted || 0) + 1;
+            if (originSt) {
+              originSt.lightStored += 5;
+              originSt.tradesCompleted = (originSt.tradesCompleted || 0) + 1;
+            }
+            this.tradeCount++;
+            this.pulses.push({ x: targetSt.x, y: targetSt.y, radius: 6, maxRadius: 68, alpha: 0.72, color: "255, 224, 130" });
+            this.addFloatText(targetSt.x, targetSt.y - 22, `+${totalGain} 光晶 · ${s.specialty}`, s.kind === "trade" ? "#ffe49c" : "#aef6ff");
+            this.pendingEvents.push({ type: "airship_dock", x: targetSt.x, y: targetSt.y });
+            if (this.tradeCount === 1 || this.tradeCount % 4 === 0 || s.kind === "trade") {
+              this.addChronicle(`「${s.name}」抵达「${targetSt.name}」，交割${s.specialty}并入库 +${totalGain} 光晶（累计通商 ${this.tradeCount} 次）。`);
+            }
+          }
+          if (this.selectedEntity === s) this.selectedEntity = null;
+        }
+      }
     }
   }
 
@@ -507,8 +903,9 @@ class AetherisWorld {
         if (d < bestDist) { bestDist = d; best = e; }
       }
     };
-    scan(this.whales, 28); scan(this.obelisks, 14); scan(this.settlements, 10);
-    scan(this.starCrystals, 8); scan(this.kin); scan(this.shardwings); scan(this.wisps);
+    scan(this.whales, 28); scan(this.obelisks, 14); scan(this.airships, 14);
+    scan(this.settlements, 10); scan(this.starCrystals, 8);
+    scan(this.kin); scan(this.shardwings); scan(this.wisps);
     return best;
   }
 
@@ -556,6 +953,7 @@ class AetherisWorld {
     for (let i = this.raindrops.length - 1; i >= 0; i--) { const d = this.raindrops[i]; d.life -= dt; if (d.life <= 0) this.raindrops.splice(i, 1); }
     for (let i = this.pulses.length - 1; i >= 0; i--) { const p = this.pulses[i]; p.radius += 145 * dt; p.alpha = Math.max(0, 1 - p.radius / p.maxRadius); if (p.radius >= p.maxRadius) this.pulses.splice(i, 1); }
     for (let i = this.lanterns.length - 1; i >= 0; i--) { const l = this.lanterns[i]; l.y -= l.speed * dt; l.x += Math.sin(this.elapsed * 1.4 + l.phase) * 9 * dt; l.life -= dt; if (l.life <= 0) this.lanterns.splice(i, 1); }
+    for (let i = this.floatTexts.length - 1; i >= 0; i--) { const ft = this.floatTexts[i]; ft.y -= 14 * dt; ft.life -= dt; if (ft.life <= 0) this.floatTexts.splice(i, 1); }
 
     this.updatePhenomenon(dt);
     this.updateMeteors(dt);
@@ -565,9 +963,10 @@ class AetherisWorld {
     this.updateWisps(dt);
     this.updateShardwings(dt);
     this.updateSettlementsAndKin(dt, daylight);
+    this.updateAirships(dt, daylight);
 
     if (this.historyTimer += dt, this.historyTimer >= 1.2) {
-      this.historyTimer = 0; this.history.push({ flora: this.flora.length, wisps: this.wisps.length, shardwings: this.shardwings.length, kin: this.kin.length });
+      this.historyTimer = 0; this.history.push({ flora: this.flora.length, wisps: this.wisps.length, shardwings: this.shardwings.length, kin: this.kin.length, airships: this.airships.length });
       if (this.history.length > 60) this.history.shift();
     }
   }
@@ -788,6 +1187,9 @@ class AetherisWorld {
       st.age += dt; st.pulse += dt * 2.2; st.lightStored += dt * (0.65 + (1 - daylight) * 0.5);
       if (st.lightStored >= (st.tier === 1 ? 85 : 210) && st.tier < 3) {
         st.tier++; st.name = `${st.baseName}${SETTLEMENT_SUFFIX[st.tier - 1]}`;
+        this.pulses.push({ x: st.x, y: st.y, radius: 10, maxRadius: 150, alpha: 0.9, color: st.faction ? st.faction.rgb : "255, 206, 118" });
+        this.addFloatText(st.x, st.y - 24, `晋升第 ${st.tier} 阶 · ${st.name}`, "#ffe49c");
+        this.spawnKin(st.x + this.rng.range(-16, 16), st.y + this.rng.range(-16, 16), st.id);
         this.addChronicle(`「${st.name}」扩建完成，迈向第 ${st.tier} 阶文明！`, true);
       }
     }
@@ -814,7 +1216,8 @@ class AetherisWorld {
         const d = Math.hypot(tx - k.x, ty - k.y);
         k.state = targetObelisk.awake ? "碑前祝祷" : "遗迹朝圣";
         if (d < 28 && !targetObelisk.awake) {
-          targetObelisk.resonance = Math.min(100, targetObelisk.resonance + 2.4 * dt);
+          const starPerk = home.faction && home.faction.id === "star" ? 1.32 : 1;
+          targetObelisk.resonance = Math.min(100, targetObelisk.resonance + 2.4 * starPerk * dt);
           targetObelisk.state = "微民唤醒中";
           if (targetObelisk.resonance >= 100) this.awakenObelisk(targetObelisk, `微民「${k.name}」的朝圣祈愿`);
         }
@@ -833,7 +1236,14 @@ class AetherisWorld {
         } else {
           let bestFlora = null, bestDist = 145;
           for (const f of this.flora) { const d = Math.hypot(f.x - k.x, f.y - k.y); if (d < bestDist) { bestDist = d; bestFlora = f; } }
-          if (bestFlora) { tx = bestFlora.x; ty = bestFlora.y; k.state = "采集光晶"; if (bestDist < 13) { const take = Math.min(16 * dt, bestFlora.energy - 8); if (take > 0) { bestFlora.energy -= take; k.carrying += take; } } }
+          if (bestFlora) {
+            tx = bestFlora.x; ty = bestFlora.y; k.state = "采集光晶";
+            if (bestDist < 13) {
+              const floraPerk = home.faction && home.faction.id === "flora" ? 1.2 : 1;
+              const take = Math.min(16 * dt, bestFlora.energy - 8);
+              if (take > 0) { bestFlora.energy -= take; k.carrying += take * floraPerk; }
+            }
+          }
           else { k.state = "巡守聚落"; }
         }
       }

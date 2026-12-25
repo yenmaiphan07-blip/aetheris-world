@@ -186,6 +186,7 @@ html, body {
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
+.dot.airship { background: #ffd86b; box-shadow: 0 0 9px #ffd86b; clip-path: polygon(50% 0%, 100% 70%, 50% 100%, 0% 70%); width: 9px; height: 9px; border-radius: 0; }
 
 .controls-group {
   display: flex;
