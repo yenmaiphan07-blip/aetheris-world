@@ -186,6 +186,7 @@ html, body {
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
+.dot.airship { background: #ffd88a; box-shadow: 0 0 8px #ffd88a; width: 10px; height: 6px; border-radius: 999px; }
 
 .controls-group {
   display: flex;
@@ -593,6 +594,27 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
+}
+
+.trade-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  margin-right: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  border: 1px solid rgba(255, 214, 130, 0.34);
+  background: rgba(255, 214, 130, 0.1);
+  color: #ffe29f;
+}
+
+.route-line {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #cfe9ff;
+  letter-spacing: 0.2px;
 }
 
 @media (max-width: 900px) {
