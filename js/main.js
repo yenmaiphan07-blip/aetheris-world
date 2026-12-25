@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨神谕 · 遗迹觉醒）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 云帆星贸 · 万屿通航）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.2.0",
-    eraNumber: 2,
-    eraName: "星陨神谕 · 遗迹觉醒",
+    version: "1.3.0",
+    eraNumber: 3,
+    eraName: "云帆星贸 · 万屿通航",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -37,6 +37,7 @@
   let lastPointer = { x: 0, y: 0 };
   let lastPaintTime = 0;
   let toastTimer = null;
+  let lastHarborBellTime = 0;
 
   function showEventToast(title, subtitle = "") {
     const toast = byId("event-toast");
@@ -264,6 +265,16 @@
     });
   });
 
+  // 云帆通航派遣按钮
+  const tradeVoyageBtn = byId("btn-trade-voyage");
+  if (tradeVoyageBtn) {
+    tradeVoyageBtn.addEventListener("click", () => {
+      world.dispatchTradeConvoy();
+      processPendingEvents();
+      updateHUD();
+    });
+  }
+
   // 天象奇观触发按钮（流星雨 / 双星日食交替召唤）
   const phenomenonBtn = byId("btn-phenomenon");
   if (phenomenonBtn) {
@@ -359,14 +370,16 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「星潮脉动」叩击方尖碑即可加速觉醒。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的浮空飞艇、聚落港湾、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影或微民。点击「⛵ 启航」可催动万帆顺风通商。</div>`;
       return;
     }
 
+    const shipTierNames = ["轻帆商艇", "鎏金商艇", "穹顶星舰"];
     const typeLabels = {
       whale: "深海巨兽",
       obelisk: ent.awake ? "已觉醒遗迹" : "沉睡遗迹",
       starCrystal: "星陨矿脉",
+      airship: ent.kind === "pioneer" ? "拓荒星舟" : (shipTierNames[(ent.tier || 1) - 1] || "光帆飞艇"),
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
@@ -378,6 +391,8 @@
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
         : ent.type === "obelisk"
         ? Math.max(0, Math.min(100, ent.resonance || 0))
+        : ent.type === "airship"
+        ? Math.max(0, Math.min(100, (ent.progress || 0) * 100))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
@@ -385,6 +400,8 @@
         ? `光晶储备：${Math.floor(ent.lightStored)}`
         : ent.type === "obelisk"
         ? (ent.awake ? "古老赐福生效中" : `星穹共鸣度：${Math.floor(ent.resonance || 0)}%`)
+        : ent.type === "airship"
+        ? (ent.kind === "pioneer" ? "开拓航程进度" : `航线进度 · 第 ${ent.tripCount || 1} 航次`)
         : ent.type === "starCrystal"
         ? `星陨余能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
@@ -392,19 +409,31 @@
     const biome = world.sampleBiome(ent.x, ent.y);
     const statusLine =
       ent.type === "settlement"
-        ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
+        ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒 · 商贸 ${ent.tradeCount || 0} 次`
         : ent.type === "obelisk"
         ? `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`
+        : ent.type === "airship"
+        ? `航线：${ent.fromName || "母港"} → ${ent.toName || "彼岸"} · ${ent.state || "星航运载"}`
         : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
 
-    const blessingHtml =
-      ent.type === "obelisk" && ent.blessing
-        ? `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`
-        : "";
+    let extraChipHtml = "";
+    if (ent.type === "obelisk" && ent.blessing) {
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`;
+    } else if (ent.type === "settlement" && ent.culture) {
+      const specText = ent.specialty ? ` · 特产「${ent.specialty.name}」` : "";
+      const earnedText = ent.tradeEarned ? ` · 贸易获益 +${ent.tradeEarned}` : "";
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.culture.color};color:${ent.culture.color}">⚑ ${ent.culture.label}${specText}${earnedText}</div>`;
+    } else if (ent.type === "airship") {
+      const shipColor = ent.culture ? ent.culture.color : "#ffd479";
+      const bonusNote = ent.starBonus >= 1.55 ? " · ✨星辉加值" : (ent.starBonus >= 1.2 ? " · 遗迹赐福" : "");
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${shipColor};color:${shipColor}">⛵ 载货「${ent.cargoName || "汐光晶"}」×${ent.cargoAmount || 0}${bonusNote}</div>`;
+    }
 
     const barStyle =
       ent.type === "obelisk" && ent.blessing
         ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.blessing.color}, #fff4c8)`
+        : (ent.type === "airship" || ent.type === "settlement") && ent.culture
+        ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.culture.color}, #fff1c9)`
         : `width:${pct.toFixed(1)}%`;
 
     box.innerHTML = `
@@ -413,7 +442,7 @@
         <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
       </div>
       <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
-      ${blessingHtml}
+      ${extraChipHtml}
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
         <span>${barLabel}</span>
         <span>${Math.floor(pct)}%</span>
@@ -440,6 +469,23 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "meteor_impact") {
         audio.playMeteorWhoosh();
+      } else if (evt.type === "airship_launch") {
+        audio.playAirshipLaunch();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "pioneer_founded") {
+        audio.playObeliskAwaken();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "trade_complete") {
+        const now = performance.now();
+        if (now - lastHarborBellTime > 6000) {
+          audio.playHarborBell();
+          lastHarborBellTime = now;
+        }
+        if (evt.milestone) {
+          showEventToast(evt.title, evt.subtitle);
+        }
+      } else if (evt.type === "trade_notice") {
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -455,12 +501,13 @@
       { key: "flora", color: "#5ee6a8", max: 240 },
       { key: "wisps", color: "#5ce1e6", max: 90 },
       { key: "shardwings", color: "#ff6e9c", max: 26 },
-      { key: "kin", color: "#ffbe6b", max: 64 }
+      { key: "kin", color: "#ffbe6b", max: 64 },
+      { key: "airships", color: "#ffe49c", max: 12 }
     ];
 
     for (const s of series) {
       sparkCtx.strokeStyle = s.color;
-      sparkCtx.lineWidth = 1.6;
+      sparkCtx.lineWidth = s.key === "airships" ? 1.4 : 1.6;
       sparkCtx.beginPath();
       world.history.forEach((pt, idx) => {
         const x = (idx / Math.max(1, world.history.length - 1)) * (w - 8) + 4;
@@ -482,6 +529,7 @@
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
+    setText("stat-airship", (world.airships || []).length);
     setText("stat-whale", world.whales.length);
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
