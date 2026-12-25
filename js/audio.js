@@ -131,6 +131,32 @@ class AetherAudio {
     this.playNote(329.63, 0.07, 4.2);
     this.playNote(440.0, 0.055, 3.8);
   }
+
+  playShipLaunch() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(440.0, 0.065, 1.3);
+    setTimeout(() => {
+      this.playNote(659.25, 0.06, 1.8);
+    }, 120);
+  }
+
+  playTradeChime() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastTradeChimeTime && now - this.lastTradeChimeTime < 2.2) return;
+    this.lastTradeChimeTime = now;
+    this.playNote(587.33, 0.05, 1.4);
+    setTimeout(() => {
+      this.playNote(880.0, 0.04, 1.6);
+    }, 90);
+  }
+
+  playHarborBless() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(369.99, 0.08, 1.9);
+    setTimeout(() => this.playNote(493.88, 0.075, 2.0), 80);
+    setTimeout(() => this.playNote(739.99, 0.065, 2.2), 160);
+  }
 }
 
 window.AetherAudio = AetherAudio;
