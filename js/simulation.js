@@ -89,6 +89,43 @@ const OBELISK_POEMS = [
   "每一颗坠落的星陨，都是双星寄往浮屿的一封炽热信笺。",
   "若你听见石柱低鸣，那是旧纪元正为新生的灯塔加冕。"
 ];
+const FACTIONS = {
+  stargazer: {
+    id: "stargazer",
+    name: "观星派",
+    shortName: "观星",
+    color: "#b68cff",
+    rgb: "182, 140, 255",
+    glyph: "✦",
+    bonusDesc: "加速附近遗迹共鸣，祭典唤起星穹连星"
+  },
+  flora: {
+    id: "flora",
+    name: "耕光派",
+    shortName: "耕光",
+    color: "#5ee6a8",
+    rgb: "94, 230, 168",
+    glyph: "❀",
+    bonusDesc: "周边光孢生长 +55%，祭典降下灵华花雨"
+  },
+  navigator: {
+    id: "navigator",
+    name: "航行派",
+    shortName: "航行",
+    color: "#ffbe6b",
+    rgb: "255, 190, 107",
+    glyph: "◈",
+    bonusDesc: "商艇航速与收益提升，祭典挂灯巡游"
+  }
+};
+const FACTION_KEYS = ["stargazer", "flora", "navigator"];
+const BOND_LEVELS = [
+  { min: 85, id: "covenant", label: "星契同盟", color: "#ffe58c", rgb: "255, 229, 140", bonus: 1.35 },
+  { min: 60, id: "ally", label: "盟好", color: "#5ce1e6", rgb: "92, 225, 230", bonus: 1.2 },
+  { min: 30, id: "trade", label: "通商", color: "#5ee6a8", rgb: "94, 230, 168", bonus: 1.08 },
+  { min: 0, id: "acquaint", label: "初识", color: "#9ab3d1", rgb: "154, 179, 209", bonus: 1.0 }
+];
+const CONSTELLATION_NAMES = ["汐舟座", "星羽座", "青冥冕", "曜辉桥", "沧溟环", "穹灯阵"];
 
 const WHISPERS = {
   wisp: ["双日的潮汐正在呼唤远方的光孢……", "乘着青冥月的微风漂流真安心。", "刚才那阵灵雨的味道像碎裂的星尘。", "要离那些红色晶翼远一点才行。"],
@@ -104,6 +141,11 @@ const WHISPERS = {
     "从云海俯瞰，浮屿与方尖碑连成了一张发光的星图。",
     "若在日食中穿越极光，船首的风铃便会奏出五声和弦。",
     "我们顺着沧溟鲸灵的歌声校对航向，从未迷途。"
+  ],
+  festivalKin: [
+    "把心愿封进浮光灯笼，它定会飘向海彼岸的友城。",
+    "看啊，对岸也升起了同样的灯火，今夜没有孤岛！",
+    "随着琴声绕塔起舞吧，双星正见证我们的盟约。"
   ]
 };
 
@@ -132,6 +174,8 @@ class AetherisWorld {
     this.kin = []; this.settlements = []; this.whales = [];
     this.obelisks = []; this.starCrystals = [];
     this.tradeRoutes = []; this.skyships = [];
+    this.diplomacyBonds = []; this.constellationLines = [];
+    this.festivalLanterns = []; this.festivalSparks = [];
     this.meteors = []; this.meteorImpacts = [];
     this.rainZones = []; this.raindrops = []; this.pulses = [];
     this.lanterns = []; this.stars = []; this.clouds = [];
@@ -149,12 +193,20 @@ class AetherisWorld {
     this.colonizeCooldown = 40;
     this.skyshipNameIndex = 0;
 
+    this.festival = null;
+    this.festivalFactor = 0;
+    this.festivalCooldown = 28;
+    this.festivalCount = 0;
+    this.festivalLanternTimer = 0;
+
     this.generateStars();
     this.generateClouds();
     this.generateTerrain();
     this.generateObelisks();
     this.seedInitialLife();
     this.spawnWhale();
+    this.rebuildConstellations();
+    this.addChronicle("千灯共契启幕：群岛结成观星、耕光、航行三派，跨岛光灯节与苍穹星轨点亮夜空。", true);
     this.addChronicle("星帆云航启幕：光帆飞艇升空，跨岛商路连通群岛灯塔。", true);
     this.addChronicle("星陨神谕降世：远古星辰方尖碑在群岛深处静候唤醒。", true);
     this.addChronicle("创世纪开启：双星「琥珀阳」与「青冥月」照亮浮空群岛。", true);
@@ -167,7 +219,11 @@ class AetherisWorld {
     scalePos(this.flora); scalePos(this.wisps); scalePos(this.shardwings); scalePos(this.kin);
     scalePos(this.settlements); scalePos(this.obelisks); scalePos(this.starCrystals);
     scalePos(this.rainZones); scalePos(this.lanterns); scalePos(this.whales);
-    scalePos(this.meteorImpacts);
+    scalePos(this.meteorImpacts); scalePos(this.festivalSparks);
+    for (const fl of this.festivalLanterns) {
+      fl.x *= sx; fl.y *= sy;
+      if (fl.trail) { for (const pt of fl.trail) { pt.x *= sx; pt.y *= sy; } }
+    }
     for (const sh of this.skyships) {
       sh.x *= sx; sh.y *= sy;
       if (typeof sh.targetX === "number") sh.targetX *= sx;
@@ -179,6 +235,7 @@ class AetherisWorld {
       if (m.trail) { for (const pt of m.trail) { pt.x *= sx; pt.y *= sy; } }
     }
     this.generateStars(); this.rebuildLandPoints();
+    this.rebuildConstellations();
   }
 
   generateName() { return this.rng.pick(NAME_SYLLABLES_A) + this.rng.pick(NAME_SYLLABLES_B); }
@@ -292,12 +349,33 @@ class AetherisWorld {
     return w;
   }
 
+  pickFactionFor(x, y) {
+    const e = this.sampleElevation(x, y);
+    if (this.settlements.length === 0) {
+      if (e >= 0.58) return FACTIONS.stargazer;
+      if (e <= 0.52) return FACTIONS.flora;
+      return FACTIONS.navigator;
+    }
+    const counts = { stargazer: 0, flora: 0, navigator: 0 };
+    for (const s of this.settlements) {
+      if (s.faction && counts[s.faction.id] !== undefined) counts[s.faction.id]++;
+    }
+    const sorted = [...FACTION_KEYS].sort((a, b) => counts[a] - counts[b]);
+    const lowest = counts[sorted[0]];
+    const ties = sorted.filter((k) => counts[k] === lowest);
+    if (ties.length === 1) return FACTIONS[ties[0]];
+    if (e >= 0.59 && ties.includes("stargazer")) return FACTIONS.stargazer;
+    if (e <= 0.51 && ties.includes("flora")) return FACTIONS.flora;
+    return FACTIONS[ties[0]];
+  }
+
   foundSettlement(x, y, initialTier = 1, initialLight = 25) {
     if (this.settlements.length >= 8) return null;
     const used = new Set(this.settlements.map((s) => s.baseName));
     const pool = SETTLEMENT_PREFIX.filter((p) => !used.has(p));
     const prefix = this.rng.pick(pool.length > 0 ? pool : SETTLEMENT_PREFIX);
     const emblem = SETTLEMENT_EMBLEMS[this.settlements.length % SETTLEMENT_EMBLEMS.length];
+    const faction = this.pickFactionFor(x, y);
     const settlement = {
       id: this.entityIdCounter++,
       type: "settlement",
@@ -312,14 +390,17 @@ class AetherisWorld {
       emblemLabel: emblem.label,
       emblemColor: emblem.color,
       emblemRgb: emblem.rgb,
+      faction,
+      festivalsHosted: 0,
       tradeCount: 0,
       tradeProfit: 0,
       whisper: this.rng.pick(WHISPERS.settlement)
     };
     this.settlements.push(settlement);
+    this.ensureDiplomacyBonds(true);
     const kinCount = initialTier >= 2 ? 5 : 4;
     for (let i = 0; i < kinCount; i++) this.spawnKin(x + this.rng.range(-18, 18), y + this.rng.range(-18, 18), settlement.id);
-    this.addChronicle(`筑光微民在${this.sampleBiome(x, y)}点亮了新聚落「${settlement.name}」（${emblem.label}）。`, true);
+    this.addChronicle(`筑光微民在${this.sampleBiome(x, y)}点亮了新聚落「${settlement.name}」（${faction.name} · ${emblem.label}）。`, true);
     return settlement;
   }
 
@@ -412,6 +493,7 @@ class AetherisWorld {
       if (Math.hypot(st.x - ob.x, st.y - ob.y) < 320) st.lightStored += 24;
     }
     this.addChronicle(`「${ob.name}」因${source}而觉醒，赐福【${ob.blessing.label}】：「${ob.poem}」`, true);
+    this.rebuildConstellations();
     this.pendingEvents.push({
       type: "obelisk_awaken",
       title: `✦ 遗迹觉醒 · ${ob.name}`,
@@ -443,16 +525,19 @@ class AetherisWorld {
     return c;
   }
 
-  spawnLantern(x, y, color = "#ffcf7c") {
-    if (this.lanterns.length >= 42) return null;
+  spawnLantern(x, y, color = "#ffcf7c", opts = {}) {
+    const cap = this.festival ? 72 : 46;
+    if (this.lanterns.length >= cap) return null;
     const l = {
       x,
       y,
-      speed: this.rng.range(12, 24),
+      speed: opts.speed || this.rng.range(12, 24),
       phase: this.rng.range(0, Math.PI * 2),
-      life: this.rng.range(7, 13),
-      maxLife: 13,
-      color
+      life: opts.life || this.rng.range(7, 13),
+      maxLife: opts.life || 13,
+      color,
+      rgb: opts.rgb || "255, 207, 124",
+      size: opts.size || 1
     };
     this.lanterns.push(l);
     return l;
@@ -538,6 +623,18 @@ class AetherisWorld {
         sh.boostTimer = 6.5;
         sh.state = "顺风疾驰";
         sh.whisper = "星潮脉动拂过光帆，船速骤升！前方灯塔就在眼前。";
+      }
+    }
+    if (this.festival) {
+      for (const st of this.settlements) {
+        if (Math.hypot(st.x - x, st.y - y) < 220) {
+          for (let i = 0; i < 4; i++) {
+            const c = st.faction ? st.faction.color : (st.emblemColor || "#ffcf7c");
+            const rgb = st.faction ? st.faction.rgb : (st.emblemRgb || "255, 207, 124");
+            this.spawnLantern(st.x + this.rng.range(-22, 22), st.y + this.rng.range(-10, 10), c, { rgb, size: 1.25 });
+          }
+          this.festivalSparks.push({ x: st.x, y: st.y - 12, radius: 6, maxRadius: 72, alpha: 0.9, rgb: st.faction ? st.faction.rgb : "255, 224, 152" });
+        }
       }
     }
     if (resonated > 0) {
@@ -634,6 +731,8 @@ class AetherisWorld {
     this.updateMeteors(dt);
     this.updateObelisks(dt);
     this.updateLanterns(dt, daylight);
+    this.updateFestival(dt, daylight);
+    this.updateFestivalSparks(dt);
     this.updateFlora(dt, daylight);
     this.updateWisps(dt);
     this.updateShardwings(dt);
@@ -729,6 +828,16 @@ class AetherisWorld {
           ob.resonance = Math.min(100, ob.resonance + 3.4 * dt * this.eclipseFactor);
           ob.state = "日食共鸣中";
         }
+        if (this.festival && this.festival.hasStargazer) {
+          ob.resonance = Math.min(100, ob.resonance + 3.2 * dt);
+          ob.state = "灯节星辉共鸣";
+        }
+        for (const st of this.settlements) {
+          if (st.faction && st.faction.id === "stargazer" && Math.hypot(st.x - ob.x, st.y - ob.y) < 300) {
+            ob.resonance = Math.min(100, ob.resonance + 1.5 * dt);
+            ob.state = "观星祈愿共鸣";
+          }
+        }
         for (const w of this.whales) {
           if (Math.hypot(w.x - ob.x, w.y - ob.y) < 180) {
             ob.resonance = Math.min(100, ob.resonance + 4.8 * dt);
@@ -736,7 +845,7 @@ class AetherisWorld {
           }
         }
         if (ob.resonance >= 100) {
-          this.awakenObelisk(ob, this.eclipseFactor > 0.3 ? "双星日食" : "生灵共鸣");
+          this.awakenObelisk(ob, this.festival && this.festival.hasStargazer ? "星穹灯节祈愿" : (this.eclipseFactor > 0.3 ? "双星日食" : "生灵共鸣"));
         }
       } else {
         ob.pulseCooldown -= dt;
@@ -781,21 +890,29 @@ class AetherisWorld {
     if (this.lanternTimer <= 0) {
       this.lanternTimer = this.eclipseFactor > 0.35 ? 1.4 : 2.8;
       const st = this.rng.pick(this.settlements);
-      if (st) this.spawnLantern(st.x + this.rng.range(-14, 14), st.y - 6, "#ffcf7c");
+      if (st) this.spawnLantern(st.x + this.rng.range(-14, 14), st.y - 6, st.emblemColor || "#ffcf7c", { rgb: st.emblemRgb || "255, 207, 124" });
     }
   }
 
   updateFlora(dt, daylight) {
     const seasonBuff = this.season === 0 ? 1.5 : (this.season === 1 ? 1.2 : (this.season === 2 ? 0.6 : 0.8));
     const eclipseBloom = this.eclipseFactor > 0.25 ? 12 * this.eclipseFactor : 0;
+    const floraFestBoost = this.festival && this.festival.hasFlora ? 6.5 : 0;
     for (let i = this.flora.length - 1; i >= 0; i--) {
       const f = this.flora[i]; f.age += dt;
       let rainBoost = 0;
       for (const z of this.rainZones) {
         if (Math.hypot(f.x - z.x, f.y - z.y) < z.radius) { rainBoost = 16; break; }
       }
-      f.energy = Math.min(f.maxEnergy, f.energy + (2.4 + daylight * 4.5 + rainBoost + eclipseBloom) * dt * seasonBuff);
-      if (f.energy > 86 && this.flora.length < 220 && Math.random() < dt * 0.05) {
+      let factionMul = 1;
+      for (const st of this.settlements) {
+        if (st.faction && st.faction.id === "flora" && Math.hypot(f.x - st.x, f.y - st.y) < 195) {
+          factionMul = 1.55;
+          break;
+        }
+      }
+      f.energy = Math.min(f.maxEnergy, f.energy + (2.4 + daylight * 4.5 + rainBoost + eclipseBloom + floraFestBoost) * dt * seasonBuff * factionMul);
+      if (f.energy > 86 && this.flora.length < 220 && Math.random() < dt * (floraFestBoost > 0 ? 0.085 : 0.05)) {
         const a = Math.random() * Math.PI * 2, r = this.rng.range(14, 34);
         if (this.spawnFlora(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r)) f.energy -= 32;
       }
@@ -881,7 +998,14 @@ class AetherisWorld {
           if (priority < bestObDist) { bestObDist = priority; targetObelisk = ob; }
         }
       }
-      if (this.season === 3 && k.carrying < 6 && !targetObelisk) {
+      if (this.festival && this.festival.participantIds.includes(home.id) && !(this.festival.hasStargazer && targetObelisk && !targetObelisk.awake)) {
+        const orbitR = 20 + home.tier * 6 + (idx % 3) * 5;
+        const ang = this.elapsed * 0.72 + (idx * Math.PI * 2) / Math.max(1, this.kin.length) + k.phase * 0.2;
+        tx = home.x + Math.cos(ang) * orbitR;
+        ty = home.y + Math.sin(ang) * orbitR;
+        k.state = "共赴灯节";
+        if (Math.random() < dt * 0.08) k.whisper = this.rng.pick(WHISPERS.festivalKin);
+      } else if (this.season === 3 && k.carrying < 6 && !targetObelisk) {
         k.state = "晶塔祈祷";
       } else if (k.carrying >= 18) {
         k.state = "归还光晶"; const d = Math.hypot(home.x - k.x, home.y - k.y); if (d < 16) { home.lightStored += k.carrying; k.carrying = 0; k.energy = Math.min(k.maxEnergy, k.energy + 18); }
@@ -1239,16 +1363,23 @@ class AetherisWorld {
         continue;
       }
 
-      // 天象、遗迹与灵雨交互
+      // 天象、遗迹、派系与灵雨交互
+      const originCity = this.settlements.find((s) => s.id === sh.fromId);
+      const isFestiveShip = Boolean(this.festival && (this.festival.hasNavigator || this.festival.participantIds.includes(sh.fromId)));
       let speedMul = 1;
+      if (originCity && originCity.faction && originCity.faction.id === "navigator") speedMul *= 1.24;
+      if (this.festival && this.festival.hasNavigator) speedMul *= 1.26;
       if (sh.boostTimer > 0) speedMul *= 1.85;
       if (this.eclipseFactor > 0.35) speedMul *= 1.18;
       const inRain = this.rainZones.some((z) => Math.hypot(sh.x - z.x, sh.y - z.y) < z.radius);
+      sh.festive = isFestiveShip;
       if (inRain) {
         speedMul *= 0.8;
         sh.state = "破雨稳航";
       } else if (sh.boostTimer > 0) {
         sh.state = "顺风疾驰";
+      } else if (isFestiveShip) {
+        sh.state = "礼灯巡航";
       } else if (this.eclipseFactor > 0.35) {
         sh.state = "极光夜航";
       } else {
@@ -1286,7 +1417,7 @@ class AetherisWorld {
       sh.angle = Math.atan2(pt.dy * sh.direction, pt.dx * sh.direction);
 
       sh.trail.push({ x: sh.x, y: sh.y });
-      const maxTrail = sh.boostTimer > 0 ? 22 : (isNightOrEclipse ? 18 : 13);
+      const maxTrail = sh.boostTimer > 0 || isFestiveShip ? 22 : (isNightOrEclipse ? 18 : 13);
       while (sh.trail.length > maxTrail) sh.trail.shift();
 
       if (sh.t >= 1 || sh.t <= 0) {
@@ -1296,8 +1427,12 @@ class AetherisWorld {
         route.trips += 1;
         const dest = sh.t === 1 ? b : a;
         const origin = sh.t === 1 ? a : b;
+        const bond = this.getBond(origin.id, dest.id);
+        const bondLevel = this.getBondLevel(bond ? bond.harmony : 20);
+        const navBonus = origin.faction && origin.faction.id === "navigator" ? 1.22 : 1.0;
+        const festBonus = this.festival ? 1.45 : 1.0;
         const bonus = sh.starBonus ? 6 : 0;
-        const profit = sh.cargoValue + bonus;
+        const profit = Math.round((sh.cargoValue + bonus) * bondLevel.bonus * navBonus * festBonus);
         dest.lightStored += profit;
         origin.lightStored += Math.round(profit * 0.35);
         dest.tradeCount = (dest.tradeCount || 0) + 1;
@@ -1305,12 +1440,13 @@ class AetherisWorld {
         origin.tradeCount = (origin.tradeCount || 0) + 1;
         sh.color = dest.emblemColor || "#ffcf7c";
         sh.rgb = dest.emblemRgb || "255, 207, 124";
+        this.boostDiplomacy(origin.id, dest.id, 8, "商贸往来");
         this.pulses.push({ x: dest.x, y: dest.y, radius: 8, maxRadius: 68, alpha: 0.62, color: dest.emblemRgb || "255, 207, 124" });
-        if (isNightOrEclipse) {
-          this.spawnLantern(dest.x + this.rng.range(-10, 10), dest.y - 4, dest.emblemColor || "#ffcf7c");
+        if (isNightOrEclipse || this.festival) {
+          this.spawnLantern(dest.x + this.rng.range(-10, 10), dest.y - 4, dest.emblemColor || "#ffcf7c", { rgb: dest.emblemRgb || "255, 207, 124" });
         }
         if (sh.starBonus || sh.trips % 3 === 1) {
-          this.addChronicle(`「${sh.name}」抵达${dest.name}，交付【${sh.cargoName}】获 +${profit} 光晶。`);
+          this.addChronicle(`「${sh.name}」抵达${dest.name}，交付【${sh.cargoName}】获 +${profit} 光晶（${bondLevel.label}加成）。`);
         }
         this.pendingEvents.push({
           type: "skyship_trade",
@@ -1320,6 +1456,358 @@ class AetherisWorld {
         });
       }
     }
+  }
+
+  getBondLevel(harmony = 0) {
+    for (const lvl of BOND_LEVELS) {
+      if (harmony >= lvl.min) return lvl;
+    }
+    return BOND_LEVELS[BOND_LEVELS.length - 1];
+  }
+
+  getBond(aId, bId) {
+    const key = this.getRouteKey(aId, bId);
+    return this.diplomacyBonds.find((b) => b.key === key) || null;
+  }
+
+  ensureDiplomacyBonds(silent = false) {
+    for (let i = 0; i < this.settlements.length; i++) {
+      for (let j = i + 1; j < this.settlements.length; j++) {
+        const a = this.settlements[i];
+        const b = this.settlements[j];
+        const key = this.getRouteKey(a.id, b.id);
+        if (!this.diplomacyBonds.some((bond) => bond.key === key)) {
+          const initialHarmony = i === 0 && j === 1 ? 22 : 14;
+          const bond = {
+            id: this.entityIdCounter++,
+            key,
+            aId: Math.min(a.id, b.id),
+            bId: Math.max(a.id, b.id),
+            harmony: initialHarmony,
+            festivals: 0,
+            levelId: this.getBondLevel(initialHarmony).id
+          };
+          this.diplomacyBonds.push(bond);
+          if (!silent) {
+            this.addChronicle(`「${a.name}」与「${b.name}」互致信灯，缔结初识外交。`);
+          }
+        }
+      }
+    }
+  }
+
+  boostDiplomacy(aId, bId, delta, source = "光灯节共庆") {
+    if (aId === bId) return null;
+    this.ensureDiplomacyBonds(true);
+    const bond = this.getBond(aId, bId);
+    if (!bond) return null;
+    const prevLvl = this.getBondLevel(bond.harmony);
+    bond.harmony = Math.min(100, bond.harmony + delta);
+    const nextLvl = this.getBondLevel(bond.harmony);
+    if (nextLvl.id !== prevLvl.id) {
+      bond.levelId = nextLvl.id;
+      const a = this.settlements.find((s) => s.id === aId);
+      const b = this.settlements.find((s) => s.id === bId);
+      if (a && b) {
+        this.addChronicle(`外交跃迁：「${a.name}」与「${b.name}」因${source}结成【${nextLvl.label}】！`, true);
+        this.pulses.push({ x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5, radius: 10, maxRadius: 140, alpha: 0.85, color: nextLvl.rgb });
+        for (let k = 0; k < 4; k++) {
+          this.spawnLantern(a.x + this.rng.range(-16, 16), a.y - 6, nextLvl.color, { rgb: nextLvl.rgb, size: 1.2 });
+          this.spawnLantern(b.x + this.rng.range(-16, 16), b.y - 6, nextLvl.color, { rgb: nextLvl.rgb, size: 1.2 });
+        }
+        this.pendingEvents.push({
+          type: "diplomacy_up",
+          title: `✦ 外交跃迁 · ${nextLvl.label}`,
+          subtitle: `「${a.baseName}」⇄「${b.baseName}」贸易收益提升至 ×${nextLvl.bonus.toFixed(2)}`
+        });
+      }
+    }
+    return bond;
+  }
+
+  getSettlementBonds(settlementId) {
+    const results = [];
+    for (const bond of this.diplomacyBonds) {
+      if (bond.aId !== settlementId && bond.bId !== settlementId) continue;
+      const otherId = bond.aId === settlementId ? bond.bId : bond.aId;
+      const other = this.settlements.find((s) => s.id === otherId);
+      if (!other) continue;
+      results.push({
+        otherName: other.baseName,
+        otherFaction: other.faction,
+        harmony: Math.round(bond.harmony),
+        level: this.getBondLevel(bond.harmony),
+        festivals: bond.festivals
+      });
+    }
+    results.sort((x, y) => y.harmony - x.harmony);
+    return results;
+  }
+
+  spawnFestivalLanternPair(a, b) {
+    if (!a || !b || this.festivalLanterns.length >= 28) return;
+    const ctrlOffset = this.rng.range(48, 92);
+    const colA = (a.faction && a.faction.color) || a.emblemColor || "#ffbe6b";
+    const rgbA = (a.faction && a.faction.rgb) || a.emblemRgb || "255, 190, 107";
+    const colB = (b.faction && b.faction.color) || b.emblemColor || "#5ce1e6";
+    const rgbB = (b.faction && b.faction.rgb) || b.emblemRgb || "92, 225, 230";
+    this.festivalLanterns.push({
+      fromId: a.id,
+      toId: b.id,
+      t: 0,
+      speed: this.rng.range(0.15, 0.21),
+      arcLift: ctrlOffset,
+      x: a.x,
+      y: a.y,
+      color: colA,
+      rgb: rgbA,
+      sparked: false,
+      phase: this.rng.range(0, Math.PI * 2),
+      trail: []
+    });
+    this.festivalLanterns.push({
+      fromId: b.id,
+      toId: a.id,
+      t: 0,
+      speed: this.rng.range(0.15, 0.21),
+      arcLift: ctrlOffset,
+      x: b.x,
+      y: b.y,
+      color: colB,
+      rgb: rgbB,
+      sparked: true,
+      phase: this.rng.range(0, Math.PI * 2),
+      trail: []
+    });
+  }
+
+  celebrateFestivalWave() {
+    if (!this.festival) return;
+    const cities = this.settlements.filter((s) => this.festival.participantIds.includes(s.id));
+    for (const st of cities) {
+      const c = (st.faction && st.faction.color) || st.emblemColor || "#ffcf7c";
+      const rgb = (st.faction && st.faction.rgb) || st.emblemRgb || "255, 207, 124";
+      for (let i = 0; i < 4; i++) {
+        this.spawnLantern(st.x + this.rng.range(-20, 20), st.y + this.rng.range(-8, 8), c, { rgb, size: 1.25 });
+      }
+      this.pulses.push({ x: st.x, y: st.y, radius: 10, maxRadius: 118, alpha: 0.78, color: rgb });
+    }
+    for (let i = 0; i < cities.length; i++) {
+      for (let j = i + 1; j < cities.length; j++) {
+        this.spawnFestivalLanternPair(cities[i], cities[j]);
+        this.boostDiplomacy(cities[i].id, cities[j].id, 6, "心愿齐放");
+      }
+    }
+    this.festival.timer = Math.max(0, this.festival.timer - 3.5);
+    this.pendingEvents.push({
+      type: "festival_wave",
+      title: `🏮 心愿彩灯齐飞 · ${this.festival.name}`,
+      subtitle: "各城邦再次放飞祈愿灯潮，外交契合度同步提升！"
+    });
+  }
+
+  startFestival(manual = false) {
+    if (this.settlements.length === 0) return;
+    if (this.festival) {
+      this.celebrateFestivalWave();
+      return;
+    }
+    const participants = this.settlements.slice(0, 6);
+    const participantIds = participants.map((s) => s.id);
+    const factionSet = new Set(participants.map((s) => (s.faction ? s.faction.id : "navigator")));
+    const hasStargazer = factionSet.has("stargazer");
+    const hasFlora = factionSet.has("flora");
+    const hasNavigator = factionSet.has("navigator");
+    const eclipseBonus = this.eclipseFactor > 0.35;
+
+    let name = "群岛光灯节";
+    let subtitle = "跨岛放飞派系祈愿灯，增进外交契合并提升商贸红利";
+    if (eclipseBonus) {
+      name = "奇观 · 双星灯海";
+      subtitle = "日食与光灯节交叠！外交契合与光晶馈赠双倍绽放";
+    } else if (factionSet.size >= 3) {
+      name = "千灯共契大典";
+      subtitle = "观星、耕光、航行三派共庆！星穹连星、花雨与金帆巡游齐开";
+    } else if (hasStargazer && this.getDaylight() < 0.45) {
+      name = "星穹万灯夜";
+      subtitle = "观星派点亮天际连星预览，加速唤醒远古方尖碑";
+    } else if (hasFlora) {
+      name = "灵华丰光祭";
+      subtitle = "耕光派播撒荧光孢子花雨，群岛光孢与灯海共鸣";
+    } else if (hasNavigator) {
+      name = "金帆巡游祭";
+      subtitle = "航行派张挂节日彩灯，所有商艇顺风疾驰并享收益加成";
+    }
+
+    this.festival = {
+      name,
+      timer: 0,
+      duration: 22,
+      participantIds,
+      hasStargazer,
+      hasFlora,
+      hasNavigator,
+      eclipseBonus,
+      manual
+    };
+    this.festivalCount += 1;
+    this.festivalCooldown = 115;
+    this.festivalLanternTimer = 0.25;
+
+    for (const st of participants) {
+      st.festivalsHosted = (st.festivalsHosted || 0) + 1;
+      st.whisper = "万千浮光灯笼升空，我们向彼岸寄出了盟约与祝福。";
+      const c = (st.faction && st.faction.color) || st.emblemColor || "#ffcf7c";
+      const rgb = (st.faction && st.faction.rgb) || st.emblemRgb || "255, 207, 124";
+      for (let i = 0; i < 4; i++) {
+        this.spawnLantern(st.x + this.rng.range(-18, 18), st.y - 4, c, { rgb, size: 1.2 });
+      }
+      this.pulses.push({ x: st.x, y: st.y, radius: 10, maxRadius: 132, alpha: 0.85, color: rgb });
+    }
+    for (let i = 0; i < participants.length; i++) {
+      for (let j = i + 1; j < participants.length; j++) {
+        this.spawnFestivalLanternPair(participants[i], participants[j]);
+      }
+    }
+    this.addChronicle(`${manual ? "造物主赐下吉夜，" : ""}群岛开启「${name}」（${participants.length} 城共庆）！`, true);
+    this.pendingEvents.push({
+      type: "festival_start",
+      title: `🏮 ${name}`,
+      subtitle
+    });
+  }
+
+  updateFestival(dt, daylight) {
+    const target = this.festival ? 1 : 0;
+    this.festivalFactor += (target - this.festivalFactor) * Math.min(1, dt * 1.6);
+
+    if (this.festival) {
+      this.festival.timer += dt;
+      if (!this.festival.eclipseBonus && this.eclipseFactor > 0.35) {
+        this.festival.eclipseBonus = true;
+        this.festival.name = "奇观 · 双星灯海";
+        this.addChronicle("日食与光灯节奇缘交汇，天穹化作「双星灯海」！", true);
+        this.pendingEvents.push({
+          type: "festival_start",
+          title: "🏮 奇观 · 双星灯海",
+          subtitle: "双星交汇映照千灯，外交契合与光晶馈赠双倍绽放！"
+        });
+      }
+
+      this.festivalLanternTimer -= dt;
+      if (this.festivalLanternTimer <= 0) {
+        this.festivalLanternTimer = 1.9;
+        const cities = this.settlements.filter((s) => this.festival.participantIds.includes(s.id));
+        for (const st of cities) {
+          const c = (st.faction && st.faction.color) || st.emblemColor || "#ffcf7c";
+          const rgb = (st.faction && st.faction.rgb) || st.emblemRgb || "255, 207, 124";
+          this.spawnLantern(st.x + this.rng.range(-18, 18), st.y - 6, c, { rgb, size: 1.15 });
+          if (this.festival.hasFlora && st.faction && st.faction.id === "flora" && Math.random() < 0.65) {
+            this.spawnFlora(st.x + this.rng.range(-85, 85), st.y + this.rng.range(-65, 65));
+          }
+        }
+        if (cities.length >= 2) {
+          const i = Math.floor(this.rng.next() * cities.length);
+          const j = (i + 1 + Math.floor(this.rng.next() * (cities.length - 1))) % cities.length;
+          this.spawnFestivalLanternPair(cities[i], cities[j]);
+        }
+      }
+
+      if (this.festival.timer >= this.festival.duration) {
+        const finished = this.festival;
+        const cities = this.settlements.filter((s) => finished.participantIds.includes(s.id));
+        const harmonyGain = finished.eclipseBonus ? 30 : 20;
+        const crystalGift = finished.eclipseBonus ? 32 : 18;
+        for (const st of cities) {
+          st.lightStored += crystalGift;
+          st.whisper = this.rng.pick(WHISPERS.settlement);
+        }
+        for (let i = 0; i < cities.length; i++) {
+          for (let j = i + 1; j < cities.length; j++) {
+            const bond = this.boostDiplomacy(cities[i].id, cities[j].id, harmonyGain, finished.name);
+            if (bond) bond.festivals += 1;
+          }
+        }
+        this.addChronicle(`「${finished.name}」圆满落幕，参与城邦各获 +${crystalGift} 光晶与外交契合 +${harmonyGain}。`);
+        this.festival = null;
+      }
+    } else if (this.settlements.length >= 2) {
+      this.festivalCooldown -= dt;
+      const goodTime = daylight < 0.36 || this.eclipseFactor > 0.3;
+      if (this.festivalCooldown <= 0 && (goodTime || this.festivalCooldown < -18)) {
+        this.startFestival(false);
+      }
+    }
+  }
+
+  updateFestivalSparks(dt) {
+    for (let i = this.festivalLanterns.length - 1; i >= 0; i--) {
+      const fl = this.festivalLanterns[i];
+      const a = this.settlements.find((s) => s.id === fl.fromId);
+      const b = this.settlements.find((s) => s.id === fl.toId);
+      if (!a || !b) {
+        this.festivalLanterns.splice(i, 1);
+        continue;
+      }
+      fl.t += fl.speed * dt;
+      const t = Math.min(1, fl.t);
+      const ctrl = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 - fl.arcLift };
+      const pt = this.sampleQuadratic(a, ctrl, b, t);
+      fl.x = pt.x;
+      fl.y = pt.y + Math.sin(this.elapsed * 3.5 + fl.phase) * 2.5;
+      fl.trail.push({ x: fl.x, y: fl.y });
+      if (fl.trail.length > 10) fl.trail.shift();
+
+      if (!fl.sparked && fl.t >= 0.49) {
+        fl.sparked = true;
+        this.festivalSparks.push({ x: fl.x, y: fl.y, radius: 3, maxRadius: 42, alpha: 0.92, rgb: fl.rgb });
+        this.pendingEvents.push({ type: "lantern_spark" });
+      }
+      if (fl.t >= 1) {
+        this.festivalSparks.push({ x: b.x, y: b.y - 6, radius: 4, maxRadius: 34, alpha: 0.72, rgb: fl.rgb });
+        this.festivalLanterns.splice(i, 1);
+      }
+    }
+
+    for (let i = this.festivalSparks.length - 1; i >= 0; i--) {
+      const sp = this.festivalSparks[i];
+      sp.radius += 62 * dt;
+      sp.alpha = Math.max(0, 1 - sp.radius / sp.maxRadius);
+      if (sp.radius >= sp.maxRadius) this.festivalSparks.splice(i, 1);
+    }
+  }
+
+  rebuildConstellations() {
+    this.constellationLines = [];
+    const awake = this.obelisks.filter((o) => o.awake);
+    if (awake.length < 2) return;
+    const inTree = new Set([0]);
+    const edges = [];
+    while (inTree.size < awake.length) {
+      let bestU = -1, bestV = -1, bestD = Infinity;
+      for (const u of inTree) {
+        for (let v = 0; v < awake.length; v++) {
+          if (inTree.has(v)) continue;
+          const d = Math.hypot(awake[u].x - awake[v].x, awake[u].y - awake[v].y);
+          if (d < bestD) { bestD = d; bestU = u; bestV = v; }
+        }
+      }
+      if (bestV === -1) break;
+      inTree.add(bestV);
+      edges.push([awake[bestU], awake[bestV]]);
+    }
+    if (awake.length >= 4) {
+      edges.push([awake[awake.length - 1], awake[0]]);
+    }
+    edges.forEach(([a, b], idx) => {
+      this.constellationLines.push({
+        a,
+        b,
+        name: CONSTELLATION_NAMES[idx % CONSTELLATION_NAMES.length],
+        color: a.blessing ? a.blessing.color : "#ffe58c",
+        rgb: a.blessing ? a.blessing.rgb : "255, 229, 140"
+      });
+    });
   }
 }
 
