@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 2 纪元 · 星陨神谕 · 遗迹觉醒）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 星帆通衢 · 云海航纪）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.2.0",
-    eraNumber: 2,
-    eraName: "星陨神谕 · 遗迹觉醒",
+    version: "1.3.0",
+    eraNumber: 3,
+    eraName: "星帆通衢 · 云海航纪",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -37,6 +37,7 @@
   let lastPointer = { x: 0, y: 0 };
   let lastPaintTime = 0;
   let toastTimer = null;
+  let cameraTarget = null;
 
   function showEventToast(title, subtitle = "") {
     const toast = byId("event-toast");
@@ -62,7 +63,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "星陨神谕 · 遗迹觉醒");
+  setText("era-name-text", cfg.eraName || "星帆通衢 · 云海航纪");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -168,6 +169,27 @@
         audio.playChime(369.99, 0.09, 1.2);
         break;
       }
+      case "settle": {
+        if (continuous) return;
+        const elev = world.sampleElevation(pos.x, pos.y);
+        if (elev < 0.41) {
+          showEventToast("🧭 无法在此筑城", "需在浮空群岛的陆地或浅滩上点亮新星港");
+          break;
+        }
+        if (world.settlements.length >= 8) {
+          showEventToast("🧭 星港已达上限", "群岛已建成 8 座星港，云海航网圆满成型");
+          break;
+        }
+        const created = world.foundSettlement(pos.x, pos.y, true);
+        if (!created) {
+          showEventToast("🧭 邻近已有星港", "请选择距离现有聚落更开阔的岛屿区域");
+          break;
+        }
+        world.selectedEntity = created;
+        processPendingEvents();
+        updateHUD();
+        break;
+      }
       case "rain": {
         if (continuous) return;
         world.summonRain(pos.x, pos.y, 120, 14);
@@ -191,6 +213,7 @@
     lastPointer = { x: e.clientX, y: e.clientY };
 
     if (e.button === 1 || e.button === 2 || (e.button === 0 && activeTool === "inspect")) {
+      cameraTarget = null;
       isPanning = true;
       isPainting = false;
     } else if (e.button === 0) {
@@ -222,10 +245,30 @@
     isPainting = false;
   });
 
+  // 双击生灵/飞艇/星港平滑聚焦视角，双击空海复位视角
+  canvas.addEventListener("dblclick", (e) => {
+    const pos = screenToWorld(e.clientX, e.clientY);
+    const hitRadius = Math.max(24, 44 / renderer.camera.zoom);
+    const hit = world.findEntityAt(pos.x, pos.y, hitRadius);
+    if (hit) {
+      world.selectedEntity = hit;
+      cameraTarget = {
+        x: world.width * 0.5 - hit.x,
+        y: world.height * 0.5 - hit.y,
+        zoom: Math.max(1.7, Math.min(2.6, renderer.camera.zoom < 1.5 ? 1.85 : renderer.camera.zoom))
+      };
+      audio.playSeedPluck();
+      updateInspectorUI();
+    } else {
+      cameraTarget = { x: 0, y: 0, zoom: 1 };
+    }
+  });
+
   // 滚轮缩放视角
   canvas.addEventListener(
     "wheel",
     (e) => {
+      cameraTarget = null;
       const factor = e.deltaY > 0 ? 0.9 : 1.1;
       renderer.camera.zoom = Math.max(0.5, Math.min(4.5, renderer.camera.zoom * factor));
       e.preventDefault();
@@ -316,13 +359,14 @@
       fresh.timeScale = prevScale;
       fresh.paused = prevPaused;
       Object.assign(world, fresh);
+      cameraTarget = null;
       renderer.camera.x = 0;
       renderer.camera.y = 0;
       renderer.camera.zoom = 1;
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
-      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛与五座远古方尖碑正在成形");
+      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛、远古方尖碑与光帆航线正在成形");
       audio.playPulseChord();
       updateHUD();
     });
@@ -359,7 +403,7 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「星潮脉动」叩击方尖碑即可加速觉醒。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。用「星潮脉动」可唤醒碑体并为飞艇送去顺风，双击任意生灵可聚焦视角。</div>`;
       return;
     }
 
@@ -367,10 +411,11 @@
       whale: "深海巨兽",
       obelisk: ent.awake ? "已觉醒遗迹" : "沉睡遗迹",
       starCrystal: "星陨矿脉",
+      airship: ent.tierLabel || "光帆飞艇",
       wisp: "浮游汐灵",
       shardwing: "晶翼掠影",
       kin: "筑光微民",
-      settlement: `第 ${ent.tier} 阶聚落`
+      settlement: `第 ${ent.tier} 阶星港`
     };
 
     const pct =
@@ -378,6 +423,8 @@
         ? Math.min(100, (ent.lightStored / (ent.tier === 1 ? 85 : 210)) * 100)
         : ent.type === "obelisk"
         ? Math.max(0, Math.min(100, ent.resonance || 0))
+        : ent.type === "airship"
+        ? Math.max(0, Math.min(100, (ent.progress || 0) * 100))
         : Math.max(0, Math.min(100, ((ent.energy || 0) / (ent.maxEnergy || 100)) * 100));
 
     const barLabel =
@@ -385,26 +432,43 @@
         ? `光晶储备：${Math.floor(ent.lightStored)}`
         : ent.type === "obelisk"
         ? (ent.awake ? "古老赐福生效中" : `星穹共鸣度：${Math.floor(ent.resonance || 0)}%`)
+        : ent.type === "airship"
+        ? `航程进度：${Math.floor(pct)}%`
         : ent.type === "starCrystal"
         ? `星陨余能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`
         : `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
 
     const biome = world.sampleBiome(ent.x, ent.y);
-    const statusLine =
-      ent.type === "settlement"
-        ? `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒`
-        : ent.type === "obelisk"
-        ? `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`
-        : `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+    let statusLine = `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
+    if (ent.type === "settlement") {
+      statusLine = `地貌：${biome} · 贸易 ${ent.tradesCompleted || 0} 次 · 存续 ${Math.floor(ent.age || 0)} 秒`;
+    } else if (ent.type === "obelisk") {
+      statusLine = `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`;
+    } else if (ent.type === "airship") {
+      const origin = world.settlements.find((s) => s.id === ent.originId);
+      const dest = world.settlements.find((s) => s.id === ent.destId);
+      statusLine = `航线：${origin ? origin.name : "未知"} → ${dest ? dest.name : "未知"} · ${ent.state || "云海巡航"}`;
+    }
 
-    const blessingHtml =
-      ent.type === "obelisk" && ent.blessing
-        ? `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`
-        : "";
+    let extraChips = "";
+    if (ent.type === "obelisk" && ent.blessing) {
+      extraChips = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`;
+    } else if (ent.type === "settlement" && ent.crest) {
+      const stockText = (ent.starStock || 0) > 0 ? ` · 星陨存仓 ${ent.starStock}` : "";
+      extraChips = `<div class="blessing-chip" style="border-color:${ent.crest.color};color:${ent.crest.color}">◆ ${ent.crest.guild} · 特产：${ent.specialty || "灵藻绸"}${stockText}</div>`;
+    } else if (ent.type === "airship") {
+      const bonusPct = Math.round((ent.cargoBonus || 0) * 100);
+      const estValue = Math.round((ent.cargoValue || 14) * (1 + (ent.cargoBonus || 0)));
+      const chipColor = ent.isStarCargo ? "#ffe49c" : ((ent.crest && ent.crest.color) || "#ffbe6b");
+      const bonusText = bonusPct > 0 ? ` (+${bonusPct}%)` : "";
+      extraChips = `<div class="blessing-chip" style="border-color:${chipColor};color:${chipColor}">⛵ 货舱：${ent.cargoName || "特产"} · 估价 ${estValue} 光晶${bonusText} · 已完成 ${ent.voyages || 0} 航次</div>`;
+    }
 
     const barStyle =
       ent.type === "obelisk" && ent.blessing
         ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.blessing.color}, #fff4c8)`
+        : ent.type === "airship" && ent.crest
+        ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.crest.color}, ${ent.isStarCargo ? "#fff4c2" : "#5ce1e6"})`
         : `width:${pct.toFixed(1)}%`;
 
     box.innerHTML = `
@@ -413,7 +477,7 @@
         <span class="inspector-tag">${typeLabels[ent.type] || ent.type}</span>
       </div>
       <div style="color:var(--text-secondary);font-size:11.5px">${statusLine}</div>
-      ${blessingHtml}
+      ${extraChips}
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px">
         <span>${barLabel}</span>
         <span>${Math.floor(pct)}%</span>
@@ -440,6 +504,14 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "meteor_impact") {
         audio.playMeteorWhoosh();
+      } else if (evt.type === "trade_arrived") {
+        audio.playAirshipBell();
+      } else if (evt.type === "settlement_founded") {
+        audio.playSettlementFounded();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "settlement_upgrade") {
+        audio.playSettlementFounded();
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -482,6 +554,7 @@
     setText("stat-wisp", world.wisps.length);
     setText("stat-shard", world.shardwings.length);
     setText("stat-kin", `${world.kin.length} (${world.settlements.length}城)`);
+    setText("stat-airship", (world.airships || []).length);
     setText("stat-whale", world.whales.length);
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
@@ -516,6 +589,22 @@
   function loop(now) {
     const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
+
+    if (cameraTarget) {
+      const ease = Math.min(1, dt * 6.5);
+      renderer.camera.x += (cameraTarget.x - renderer.camera.x) * ease;
+      renderer.camera.y += (cameraTarget.y - renderer.camera.y) * ease;
+      renderer.camera.zoom += (cameraTarget.zoom - renderer.camera.zoom) * ease;
+      if (
+        Math.hypot(cameraTarget.x - renderer.camera.x, cameraTarget.y - renderer.camera.y) < 0.6 &&
+        Math.abs(cameraTarget.zoom - renderer.camera.zoom) < 0.01
+      ) {
+        renderer.camera.x = cameraTarget.x;
+        renderer.camera.y = cameraTarget.y;
+        renderer.camera.zoom = cameraTarget.zoom;
+        cameraTarget = null;
+      }
+    }
 
     world.step(dt);
     processPendingEvents();
