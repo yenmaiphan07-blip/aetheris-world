@@ -186,6 +186,7 @@ html, body {
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
+.dot.constellation { background: #fff0b8; box-shadow: 0 0 9px #ffe49c, 0 0 14px rgba(182, 140, 255, 0.7); clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%); width: 10px; height: 10px; }
 .dot.ship { background: #ffd47a; box-shadow: 0 0 8px #ffd47a; border-radius: 2px 6px 6px 2px; width: 10px; height: 7px; }
 
 .controls-group {
@@ -224,6 +225,13 @@ html, body {
   border-color: var(--accent-cyan);
   color: #ffffff;
   box-shadow: 0 0 14px rgba(92, 225, 230, 0.25);
+}
+
+.btn.festival-live {
+  background: linear-gradient(135deg, rgba(255, 190, 107, 0.34), rgba(182, 140, 255, 0.28));
+  border-color: #ffe294;
+  color: #fff6dc;
+  box-shadow: 0 0 16px rgba(255, 198, 106, 0.38);
 }
 
 .btn-zen-float {

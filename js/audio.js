@@ -148,6 +148,36 @@ class AetherAudio {
       setTimeout(() => this.playNote(freq, 0.075 - idx * 0.01, 1.9), idx * 100);
     });
   }
+
+  playFestivalChime() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastFestivalTime && now - this.lastFestivalTime < 1.0) return;
+    this.lastFestivalTime = now;
+    const melody = [587.33, 659.25, 739.99, 880.0, 987.77];
+    melody.forEach((freq, idx) => {
+      setTimeout(() => this.playNote(freq, 0.068 - idx * 0.008, 2.6), idx * 115);
+    });
+    this.playNote(293.66, 0.09, 3.8);
+    this.playNote(440.0, 0.065, 3.6);
+  }
+
+  playConstellationLink() {
+    if (!this.ctx || !this.enabled) return;
+    const chord = [440.0, 587.33, 739.99, 1174.66];
+    chord.forEach((freq, idx) => {
+      setTimeout(() => this.playNote(freq, 0.08 - idx * 0.012, 3.1), idx * 95);
+    });
+  }
+
+  playConstellationComplete() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [293.66, 369.99, 440.0, 587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => this.playNote(freq, 0.095 - idx * 0.009, 4.2), idx * 125);
+    });
+    this.playNote(146.83, 0.14, 5.5);
+  }
 }
 
 window.AetherAudio = AetherAudio;

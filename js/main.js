@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 星帆云航 · 浮空商路）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 4 纪元 · 星轨灯盟 · 苍穹灯节）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.3.0",
-    eraNumber: 3,
-    eraName: "星帆云航 · 浮空商路",
+    version: "1.4.0",
+    eraNumber: 4,
+    eraName: "星轨灯盟 · 苍穹灯节",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -264,6 +264,16 @@
     });
   });
 
+  // 举办跨岛光灯节
+  const festivalBtn = byId("btn-festival");
+  if (festivalBtn) {
+    festivalBtn.addEventListener("click", () => {
+      world.triggerLanternFestival("造物主祈愿");
+      processPendingEvents();
+      updateHUD();
+    });
+  }
+
   // 派遣光帆飞艇 / 拓荒星帆 / 顺风灵潮
   const dispatchShipBtn = byId("btn-dispatch-ship");
   if (dispatchShipBtn) {
@@ -369,7 +379,7 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。点击顶部「⛵ 启航」可增派商艇或唤起顺风灵潮。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落，可查看文化学派、城邦盟约与星轨连线。点击顶部「🏮 灯节」可开启跨岛光灯节。</div>`;
       return;
     }
 
@@ -415,7 +425,7 @@
     const biome = world.sampleBiome(ent.x, ent.y);
     let statusLine;
     if (ent.type === "settlement") {
-      statusLine = `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒 · 商贸 ${ent.tradeCount || 0} 次`;
+      statusLine = `地貌：${biome} · 存续 ${Math.floor(ent.age || 0)} 秒 · 商贸 ${ent.tradeCount || 0} 次 · 灯节 ${ent.festivalCount || 0} 届`;
     } else if (ent.type === "obelisk") {
       statusLine = `状态：${ent.state || "沉睡守望"} · 地貌：${biome}`;
     } else if (ent.type === "skyship") {
@@ -431,12 +441,27 @@
 
     let extraChipHtml = "";
     if (ent.type === "obelisk" && ent.blessing) {
-      extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`;
+      const linkInfo = world.getObeliskConstellationStatus ? world.getObeliskConstellationStatus(ent) : { active: 0, total: 0, names: [] };
+      const starLineText = linkInfo.total > 0 ? `<div class="blessing-chip" style="border-color:#ffe49c;color:#ffe49c">✧ 星轨连线 ${linkInfo.active}/${linkInfo.total}：${linkInfo.names.join(" / ")}</div>` : "";
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>${starLineText}`;
     } else if (ent.type === "skyship") {
       const c = ent.starBonus ? "#ffe58c" : (ent.color || "#ffcf7c");
-      extraChipHtml = `<div class="blessing-chip" style="border-color:${c};color:${c}">⛵ 货舱：【${ent.cargoName}】· 价值 +${ent.cargoValue} 光晶${ent.starBonus ? "（星陨双倍）" : ""}</div>`;
-    } else if (ent.type === "settlement" && ent.emblemLabel) {
-      extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.emblemColor};color:${ent.emblemColor}">⚑ ${ent.emblemLabel} · 航运进账 +${ent.tradeProfit || 0} 光晶</div>`;
+      const festNote = world.festivalFactor > 0.35 ? "（灯节巡游 +8）" : "";
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${c};color:${c}">⛵ 货舱：【${ent.cargoName}】· 价值 +${ent.cargoValue} 光晶${ent.starBonus ? "（星陨双倍）" : ""}${festNote}</div>`;
+    } else if (ent.type === "settlement") {
+      const chips = [];
+      if (ent.factionName) {
+        chips.push(`<div class="blessing-chip" style="border-color:${ent.factionColor};color:${ent.factionColor}">${ent.factionIcon || "✦"} ${ent.factionName} · ${ent.factionPerk || ""}</div>`);
+      }
+      if (ent.emblemLabel) {
+        chips.push(`<div class="blessing-chip" style="border-color:${ent.emblemColor};color:${ent.emblemColor}">⚑ ${ent.emblemLabel} · 航运进账 +${ent.tradeProfit || 0} 光晶</div>`);
+      }
+      const covenants = world.getSettlementCovenants ? world.getSettlementCovenants(ent) : [];
+      if (covenants.length > 0) {
+        const covText = covenants.slice(0, 2).map((cv) => `${cv.partnerName}(${cv.name})`).join("、");
+        chips.push(`<div class="blessing-chip" style="border-color:${covenants[0].color};color:${covenants[0].color}">🤝 盟约：${covText}</div>`);
+      }
+      extraChipHtml = chips.join("");
     }
 
     const barStyle =
@@ -472,6 +497,15 @@
       const evt = world.pendingEvents.shift();
       if (evt.type === "obelisk_awaken") {
         audio.playObeliskAwaken();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "constellation_link") {
+        audio.playConstellationLink();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "constellation_complete") {
+        audio.playConstellationComplete();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "festival_start") {
+        audio.playFestivalChime();
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "meteor_shower") {
         audio.playPulseChord();
@@ -536,7 +570,14 @@
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
     setText("stat-obelisk", `${awakeOb}/${totalOb}`);
+    const totalEdges = (world.constellationEdges || []).length;
+    const activeEdges = world.getActiveConstellationCount ? world.getActiveConstellationCount() : 0;
+    setText("stat-constellation", world.constellationComplete ? `${activeEdges}/${totalEdges}✦` : `${activeEdges}/${totalEdges}`);
     setText("stat-ship", `${(world.skyships || []).length} (${(world.tradeRoutes || []).length}线)`);
+    if (festivalBtn) {
+      festivalBtn.classList.toggle("festival-live", Boolean(world.festival));
+      festivalBtn.textContent = world.festival ? "🏮 灯节中" : "🏮 灯节";
+    }
 
     updateInspectorUI();
     drawSparklines();
