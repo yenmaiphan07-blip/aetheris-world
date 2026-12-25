@@ -185,6 +185,7 @@ html, body {
 .dot.shard { background: var(--accent-rose); box-shadow: 0 0 8px var(--accent-rose); }
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
+.dot.airship { background: #ffe49c; box-shadow: 0 0 8px rgba(92, 225, 230, 0.9); border-radius: 50% 50% 2px 2px; }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
 
 .controls-group {
@@ -595,6 +596,37 @@ html, body {
   color: var(--text-primary);
 }
 
+.route-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.route-mini-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(255, 224, 150, 0.07);
+  border: 1px solid rgba(255, 224, 150, 0.18);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.route-mini-item strong {
+  color: #ffe49c;
+  font-weight: 600;
+}
+
+@media (max-width: 1460px) {
+  .event-toast {
+    top: 118px;
+  }
+}
+
 @media (max-width: 900px) {
   .side-panel {
     display: none;
@@ -606,5 +638,8 @@ html, body {
   }
   .celestial-status {
     display: none;
+  }
+  .event-toast {
+    top: 126px;
   }
 }
