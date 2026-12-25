@@ -187,6 +187,7 @@ html, body {
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
 .dot.ship { background: #ffd47a; box-shadow: 0 0 8px #ffd47a; border-radius: 2px 6px 6px 2px; width: 10px; height: 7px; }
+.dot.gene { background: linear-gradient(135deg, #62f0b2, #5ce1e6, #d09bff); box-shadow: 0 0 8px #a9e6ff; }
 
 .controls-group {
   display: flex;
@@ -594,6 +595,123 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
+}
+
+.pedigree-line {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.trait-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.trait-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(150, 210, 255, 0.12);
+}
+
+.trait-pill strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.species-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.species-summary-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.species-filters {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.species-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+}
+
+.species-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(160, 210, 255, 0.16);
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.species-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(92, 225, 230, 0.45);
+  background: rgba(92, 225, 230, 0.08);
+}
+
+.species-card.cosmic {
+  border-color: rgba(255, 226, 138, 0.48);
+  background: rgba(255, 218, 128, 0.07);
+}
+
+.species-card.extinct {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.species-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.species-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.species-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.species-card-meta {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.species-card-hint {
+  font-size: 10.5px;
+  color: var(--accent-cyan);
 }
 
 @media (max-width: 900px) {

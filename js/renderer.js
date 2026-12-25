@@ -1,4 +1,4 @@
-// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 3 纪元 · 星帆云航 · 浮空商路）
+// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 4 纪元 · 灵裔衍变 · 基因亚种）
 
 class AetherisRenderer {
   constructor(canvas, world) {
@@ -281,20 +281,79 @@ class AetherisRenderer {
   }
 
   drawFlora(ctx, daylight, elapsed, eclipse = 0) {
-    const glowBoost = Math.min(1.25, 0.65 + (1 - daylight) * 0.35 + eclipse * 0.4);
+    const glowBoost = Math.min(1.28, 0.68 + (1 - daylight) * 0.34 + eclipse * 0.42);
     for (const f of this.world.flora) {
-      const r = 2 + (f.energy / 100) * 4.2 + eclipse * 0.9;
-      const p = 0.84 + 0.16 * Math.sin(elapsed * 2 + f.phase);
-      if (eclipse > 0.25) {
-        ctx.fillStyle = `hsla(${f.hue}, 95%, 78%, ${(0.18 * eclipse).toFixed(2)})`;
+      const g = f.genome || { size: 1, glowRadius: 1 };
+      const r = (2.1 + (f.energy / 100) * 3.8) * g.size + eclipse * 0.85;
+      const p = 0.86 + 0.14 * Math.sin(elapsed * 2 + f.phase);
+      const rad = r * p;
+      const hue = f.isCosmic ? (f.hue + Math.sin(elapsed * 1.4 + f.phase) * 28 + 360) % 360 : f.hue;
+      const haloR = rad * (1.8 + g.glowRadius * 0.85 + eclipse * 0.45);
+
+      // 柔和外晕（随 glowRadius 与双星日食扩展）
+      const haloAlpha = Math.min(0.42, (0.12 + (1 - daylight) * 0.08 + eclipse * 0.18 + (f.isCosmic ? 0.12 : 0)));
+      ctx.fillStyle = `hsla(${hue}, 92%, 76%, ${haloAlpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 亚种形态分化：petal（绯岚花苞）、crystal（峰孢/霜澜棱晶）、orb（翠汐孢球）、halo（曜冕星孢）
+      const alpha = Math.min(1, 0.78 * glowBoost);
+      if (f.morph === "petal" || f.morph === "halo") {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(elapsed * (f.isCosmic ? 0.65 : 0.2) + f.phase);
+        ctx.fillStyle = `hsla(${hue}, 86%, 72%, ${alpha.toFixed(2)})`;
+        const petals = f.morph === "halo" ? 4 : 3;
+        for (let i = 0; i < petals; i++) {
+          ctx.rotate((Math.PI * 2) / petals);
+          ctx.beginPath();
+          ctx.ellipse(rad * 0.56, 0, rad * 0.62, rad * 0.36, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = f.isCosmic ? "rgba(255, 248, 214, 0.96)" : `hsla(${(hue + 24) % 360}, 95%, 88%, 0.92)`;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, r * 2.1 * p, 0, Math.PI * 2);
+        ctx.arc(0, 0, Math.max(1.2, rad * 0.38), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (f.morph === "crystal") {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.phase * 0.5);
+        ctx.fillStyle = `hsla(${hue}, 88%, 74%, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -rad * 1.18);
+        ctx.lineTo(rad * 0.78, 0);
+        ctx.lineTo(0, rad * 1.18);
+        ctx.lineTo(-rad * 0.78, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "rgba(255, 255, 245, 0.65)";
+        ctx.beginPath();
+        ctx.arc(0, -rad * 0.22, Math.max(0.8, rad * 0.24), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = `hsla(${hue}, 82%, 70%, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `hsla(${(hue + 18) % 360}, 95%, 88%, 0.65)`;
+        ctx.beginPath();
+        ctx.arc(f.x - rad * 0.24, f.y - rad * 0.24, Math.max(0.7, rad * 0.32), 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = `hsla(${f.hue}, 82%, 70%, ${Math.min(1, 0.75 * glowBoost).toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, r * p, 0, Math.PI * 2);
-      ctx.fill();
+
+      // 高代际或星辐射突变环
+      if (f.isCosmic || (f.generation || 1) >= 4) {
+        ctx.strokeStyle = f.isCosmic
+          ? "rgba(255, 236, 156, 0.62)"
+          : `hsla(${hue}, 90%, 82%, 0.42)`;
+        ctx.lineWidth = f.isCosmic ? 1.15 : 0.85;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, rad + 3.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
   }
 
@@ -581,9 +640,18 @@ class AetherisRenderer {
 
   drawWisps(ctx, elapsed) {
     for (const w of this.world.wisps) {
+      const g = w.genome || { size: 1, glowRadius: 1 };
+      const hue = w.isCosmic ? (w.hue + elapsed * 42) % 360 : w.hue;
+      const r = 4.2 * g.size * (0.86 + 0.14 * Math.sin(elapsed * 4 + w.phase));
+      const haloR = r * (1.85 + g.glowRadius * 1.15);
+
       if (w.trail && w.trail.length > 1) {
-        ctx.strokeStyle = `hsla(${w.hue}, 90%, 76%, 0.28)`;
-        ctx.lineWidth = 1.4;
+        const tail = w.trail[0];
+        const tGrad = ctx.createLinearGradient(tail.x, tail.y, w.x, w.y);
+        tGrad.addColorStop(0, `hsla(${hue}, 92%, 78%, 0)`);
+        tGrad.addColorStop(1, `hsla(${hue}, 94%, 82%, ${(w.isCosmic ? 0.56 : 0.34).toFixed(2)})`);
+        ctx.strokeStyle = tGrad;
+        ctx.lineWidth = w.isCosmic ? 2.2 : 1.45 * g.size;
         ctx.beginPath();
         ctx.moveTo(w.trail[0].x, w.trail[0].y);
         for (let i = 1; i < w.trail.length; i++) {
@@ -591,29 +659,90 @@ class AetherisRenderer {
         }
         ctx.stroke();
       }
-      const r = 4 * (0.84 + 0.16 * Math.sin(elapsed * 4 + w.phase));
-      ctx.fillStyle = `hsla(${w.hue}, 92%, 82%, 0.85)`;
+
+      // 发光外晕
+      const haloAlpha = w.isCosmic ? 0.28 : 0.16;
+      ctx.fillStyle = `hsla(${hue}, 94%, 76%, ${haloAlpha})`;
       ctx.beginPath();
-      ctx.arc(w.x, w.y, r, 0, Math.PI * 2);
+      ctx.arc(w.x, w.y, haloR, 0, Math.PI * 2);
       ctx.fill();
+
+      // 水母伞盖与飘曳触须
+      const ang = Math.atan2(w.vy || 0, w.vx || 1);
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      ctx.rotate(ang);
+
+      ctx.strokeStyle = `hsla(${hue}, 95%, 84%, 0.52)`;
+      ctx.lineWidth = 0.85;
+      const sway = Math.sin(elapsed * 6 + w.phase) * 1.8;
+      const strands = w.isCosmic ? 3 : 2;
+      for (let i = 0; i < strands; i++) {
+        const off = strands === 3 ? (i - 1) * r * 0.45 : (i === 0 ? -r * 0.32 : r * 0.32);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.25, off);
+        ctx.quadraticCurveTo(-r * 1.05, off + sway * (i % 2 === 0 ? 1 : -1), -r * 1.9, off + sway * 0.5);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `hsla(${hue}, 92%, 82%, 0.9)`;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, -Math.PI * 0.56, Math.PI * 0.56);
+      ctx.quadraticCurveTo(-r * 0.55, 0, 0, -r * 0.98);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = w.isCosmic ? "rgba(255, 252, 224, 0.95)" : "rgba(240, 252, 255, 0.8)";
+      ctx.beginPath();
+      ctx.arc(r * 0.25, 0, Math.max(1.1, r * 0.36), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 高代际 / 日冕虹灵外环
+      if (w.isCosmic || (w.generation || 1) >= 3) {
+        ctx.strokeStyle = w.isCosmic
+          ? `hsla(${(hue + 48) % 360}, 96%, 84%, 0.72)`
+          : `hsla(${hue}, 88%, 82%, 0.38)`;
+        ctx.lineWidth = w.isCosmic ? 1.25 : 0.85;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, r + 3.6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
   }
 
   drawShardwings(ctx, elapsed) {
     for (const s of this.world.shardwings) {
+      const g = s.genome || { size: 1, glowRadius: 1 };
+      const hue = s.isCosmic ? (s.hue + elapsed * 36) % 360 : (typeof s.hue === "number" ? s.hue : 340);
+      const scale = g.size;
       const ang = Math.atan2(s.vy, s.vx);
-      const flap = Math.sin(elapsed * 12 + s.phase) * 1.5;
+      const flap = Math.sin(elapsed * 12 + s.phase) * 1.6;
       ctx.save();
       ctx.translate(s.x, s.y);
-      ctx.rotate(ang);
-      ctx.fillStyle = "#ff6e9c";
+
+      // 翅光柔晕
+      ctx.fillStyle = `hsla(${hue}, 92%, 72%, ${(s.isCosmic ? 0.24 : 0.12).toFixed(2)})`;
       ctx.beginPath();
-      ctx.moveTo(7, 0);
-      ctx.lineTo(-5, -5 + flap);
+      ctx.arc(0, 0, 10.5 * scale * (0.85 + g.glowRadius * 0.35), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(ang);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = `hsl(${hue}, 90%, 72%)`;
+      ctx.beginPath();
+      ctx.moveTo(7.4, 0);
+      ctx.lineTo(-5.2, -5.4 + flap);
       ctx.lineTo(-2, 0);
-      ctx.lineTo(-5, 5 - flap);
+      ctx.lineTo(-5.2, 5.4 - flap);
       ctx.closePath();
       ctx.fill();
+
+      if (s.isCosmic || (s.generation || 1) >= 3) {
+        ctx.strokeStyle = s.isCosmic ? "rgba(255, 244, 186, 0.88)" : `hsla(${hue}, 96%, 88%, 0.65)`;
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -886,16 +1015,40 @@ class AetherisRenderer {
   }
 
   drawSelection(ctx, e, elapsed) {
+    // 若选中个体的亲代仍在世，以微光虚线牵引其家谱血脉
+    if (e.parentId && typeof this.world.findEntityById === "function") {
+      const parent = this.world.findEntityById(e.parentId);
+      if (parent) {
+        const lineHue = typeof e.hue === "number" ? e.hue : 185;
+        ctx.save();
+        ctx.strokeStyle = `hsla(${lineHue}, 92%, 82%, 0.45)`;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 5]);
+        ctx.lineDashOffset = -elapsed * 12;
+        ctx.beginPath();
+        ctx.moveTo(e.x, e.y);
+        ctx.lineTo(parent.x, parent.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(parent.x, parent.y, 11 + Math.sin(elapsed * 4) * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     const baseR =
       e.type === "whale" ? 56 :
       e.type === "obelisk" ? 34 :
       e.type === "settlement" ? 28 :
-      e.type === "skyship" ? 24 : 18;
+      e.type === "skyship" ? 24 :
+      e.type === "flora" ? 13 : 18;
     ctx.strokeStyle =
       e.type === "obelisk" && e.blessing ? e.blessing.color :
       e.type === "settlement" && e.emblemColor ? e.emblemColor :
       e.type === "skyship" ? (e.color || "#ffcf7c") :
-      e.type === "starCrystal" ? "#ffcf7c" : "#5ce1e6";
+      e.type === "starCrystal" ? "#ffcf7c" :
+      (typeof e.hue === "number" ? `hsl(${Math.round(e.hue)}, 90%, 76%)` : "#5ce1e6");
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
