@@ -1,4 +1,4 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 4 纪元 · 灵灯盛典 · 群岛邦交）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
@@ -294,6 +294,24 @@
     });
   }
 
+  // 苍穹星图显示模式与校准脉动
+  const starChartBtn = byId("btn-starchart");
+  function syncStarChartBtn() {
+    if (!starChartBtn) return;
+    const mode = world.starChartMode || "auto";
+    starChartBtn.classList.toggle("active", mode === "on");
+    starChartBtn.textContent = mode === "on" ? "🧭 星图常显" : (mode === "off" ? "🧭 星图隐去" : "🧭 星图");
+  }
+  if (starChartBtn) {
+    syncStarChartBtn();
+    starChartBtn.addEventListener("click", () => {
+      world.cycleStarChartMode();
+      syncStarChartBtn();
+      processPendingEvents();
+      updateHUD();
+    });
+  }
+
   // 音景开关绑定
   const audioBtn = byId("btn-audio");
   if (audioBtn) {
@@ -331,18 +349,21 @@
     reseedBtn.addEventListener("click", () => {
       const prevScale = world.timeScale;
       const prevPaused = world.paused;
+      const prevChartMode = world.starChartMode;
       const newSeed = Math.floor(Math.random() * 90000000) + 10000000;
       const fresh = new window.AetherisWorld(window.innerWidth, window.innerHeight, newSeed);
       fresh.timeScale = prevScale;
       fresh.paused = prevPaused;
+      fresh.starChartMode = prevChartMode || "auto";
       Object.assign(world, fresh);
+      syncStarChartBtn();
       renderer.camera.x = 0;
       renderer.camera.y = 0;
       renderer.camera.zoom = 1;
       renderer.terrainDirty = true;
       renderer.lastSeason = -1;
       world.addChronicle(`时空重铸：新世界种子 #${newSeed} 正在浮空成形。`, true);
-      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛与五座远古方尖碑正在成形");
+      showEventToast(`🎲 时空重铸 · 种子 #${newSeed}`, "新的浮空群岛、远古方尖碑与守望星座正在成形");
       audio.playPulseChord();
       updateHUD();
     });
@@ -442,6 +463,19 @@
     let extraChipHtml = "";
     if (ent.type === "obelisk" && ent.blessing) {
       extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`;
+      if (ent.starName) {
+        extraChipHtml += `<div class="star-coord-meta">${ent.starGlyph || "✧"} 星宿：${ent.starName} · 所属「${ent.constellationName || "守望星群"}」 · ${ent.starCoord || ""}</div>`;
+      }
+      if (world.getObeliskConnections) {
+        const conns = world.getObeliskConnections(ent.id);
+        if (conns.length > 0) {
+          const chips = conns.map((c) => {
+            const cls = c.status === "已共鸣" ? "active" : (c.status === "导流中" ? "charging" : "");
+            return `<span class="obelisk-link-chip ${cls}">${c.link.spanName} → ${c.other.name}（${c.status}）</span>`;
+          }).join("");
+          extraChipHtml += `<div class="obelisk-link-list">${chips}</div>`;
+        }
+      }
     } else if (ent.type === "skyship") {
       const c = ent.starBonus ? "#ffe58c" : (ent.festivalGift ? "#ffbe6b" : (ent.color || "#ffcf7c"));
       const cargoTag = ent.starBonus ? "（星陨双倍）" : (ent.festivalGift ? "（盛典贺礼）" : (ent.isCraft ? "（港邦特产）" : ""));
@@ -521,6 +555,17 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "skyship_trade") {
         audio.playTradeBell();
+      } else if (evt.type === "starchart_pulse") {
+        audio.playStarChartChime();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "starchart_mode") {
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "bridge_active") {
+        audio.playBridgeIgnite();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "constellation_complete") {
+        audio.playConstellationComplete();
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -567,7 +612,11 @@
     setText("stat-whale", world.whales.length);
     const totalOb = (world.obelisks || []).length;
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
-    setText("stat-obelisk", `${awakeOb}/${totalOb}`);
+    const bridges = world.activeBridgeCount || 0;
+    const obText = world.constellationComplete
+      ? `★${awakeOb}/${totalOb} (${bridges}弦)`
+      : (bridges > 0 ? `${awakeOb}/${totalOb} (${bridges}弦)` : `${awakeOb}/${totalOb}`);
+    setText("stat-obelisk", obText);
     setText("stat-ship", `${(world.skyships || []).length} (${(world.tradeRoutes || []).length}线)`);
     setText("stat-diplomacy", world.getTopDiplomacyLabel ? world.getTopDiplomacyLabel() : "初识");
 

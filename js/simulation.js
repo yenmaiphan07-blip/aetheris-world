@@ -107,6 +107,15 @@ const OBELISK_POEMS = [
   "每一颗坠落的星陨，都是双星寄往浮屿的一封炽热信笺。",
   "若你听见石柱低鸣，那是旧纪元正为新生的灯塔加冕。"
 ];
+const STAR_NODES = [
+  { star: "折星引路", glyph: "✧", coord: "RA 04h · +18°", constellation: "汐光之冠" },
+  { star: "沧溟潮琴", glyph: "♪", coord: "RA 08h · -12°", constellation: "星鲸之弦" },
+  { star: "曜辉冕心", glyph: "✦", coord: "RA 12h · +34°", constellation: "双阳日轮" },
+  { star: "霁云羽翼", glyph: "◈", coord: "RA 16h · +09°", constellation: "晶翼长风" },
+  { star: "青冥穹舟", glyph: "⟡", coord: "RA 21h · -24°", constellation: "星帆归途" },
+  { star: "溯光北辰", glyph: "✵", coord: "RA 00h · +62°", constellation: "极光守望" }
+];
+const CONSTELLATION_SPANS = ["引星弦", "潮音弧", "日冕索", "羽翼桥", "穹舟纬", "归墟轴"];
 
 const WHISPERS = {
   wisp: ["双日的潮汐正在呼唤远方的光孢……", "乘着青冥月的微风漂流真安心。", "刚才那阵灵雨的味道像碎裂的星尘。", "要离那些红色晶翼远一点才行。", "光灯节的暖光就像海面上浮动的星河。"],
@@ -122,7 +131,8 @@ const WHISPERS = {
     "从云海俯瞰，浮屿与方尖碑连成了一张发光的星图。",
     "若在日食中穿越极光，船首的风铃便会奏出五声和弦。",
     "我们顺着沧溟鲸灵的歌声校对航向，从未迷途。",
-    "船上载着本城匠心所制的手工艺信物，只为巩固两城邦交。"
+    "船上载着本城匠心所制的手工艺信物，只为巩固两城邦交。",
+    "航线掠过觉醒的星座弦桥，罗盘指针轻颤着指向黎明。"
   ]
 };
 
@@ -174,16 +184,25 @@ class AetherisWorld {
     this.colonizeCooldown = 40;
     this.skyshipNameIndex = 0;
 
+    this.constellationLinks = [];
+    this.constellationComplete = false;
+    this.constellationGlow = 0;
+    this.starChartPulse = 0;
+    this.starChartBoostCooldown = 0;
+    this.activeBridgeCount = 0;
+    this.starChartMode = "auto";
+
     this.generateStars();
     this.generateClouds();
     this.generateTerrain();
     this.generateObelisks();
     this.seedInitialLife();
     this.spawnWhale();
-    this.addChronicle("灵灯盛典启幕：聚落分化文化学派，以特产工艺与跨岛光灯节缔结邦交。", true);
-    this.addChronicle("星帆云航启幕：光帆飞艇升空，跨岛商路连通群岛灯塔。", true);
-    this.addChronicle("星陨神谕降世：远古星辰方尖碑在群岛深处静候唤醒。", true);
     this.addChronicle("创世纪开启：双星「琥珀阳」与「青冥月」照亮浮空群岛。", true);
+    this.addChronicle("星陨神谕降世：远古星辰方尖碑在群岛深处静候唤醒。", true);
+    this.addChronicle("星帆云航启幕：光帆飞艇升空，跨岛商路连通群岛灯塔。", true);
+    this.addChronicle("灵灯盛典启幕：聚落分化文化学派，以特产工艺与跨岛光灯节缔结邦交。", true);
+    this.addChronicle("苍穹星轨显现：双星轨道仪与五座方尖碑的守望星图映入天穹。", true);
   }
 
   resize(width, height) {
@@ -404,6 +423,7 @@ class AetherisWorld {
         const blessing = OBELISK_BLESSINGS[idx % OBELISK_BLESSINGS.length];
         const poem = OBELISK_POEMS[idx % OBELISK_POEMS.length];
         const name = OBELISK_NAMES[idx % OBELISK_NAMES.length];
+        const starMeta = STAR_NODES[idx % STAR_NODES.length];
         const initialResonance = idx === 0 ? 36 : this.rng.range(0, 14);
         this.obelisks.push({
           id: this.entityIdCounter++,
@@ -417,6 +437,10 @@ class AetherisWorld {
           awakenedAt: 0,
           blessing,
           poem,
+          starName: starMeta.star,
+          starGlyph: starMeta.glyph,
+          starCoord: starMeta.coord,
+          constellationName: starMeta.constellation,
           runePhase: this.rng.range(0, Math.PI * 2),
           pulseCooldown: 2 + idx * 1.4,
           age: 0,
@@ -425,6 +449,129 @@ class AetherisWorld {
         });
       }
     }
+    this.buildConstellationLinks();
+  }
+
+  getConstellationCentroid() {
+    if (!this.obelisks || this.obelisks.length === 0) {
+      return { x: this.width * 0.5, y: this.height * 0.45 };
+    }
+    let sx = 0, sy = 0;
+    for (const ob of this.obelisks) { sx += ob.x; sy += ob.y; }
+    return { x: sx / this.obelisks.length, y: sy / this.obelisks.length };
+  }
+
+  buildConstellationLinks() {
+    this.constellationLinks = [];
+    this.constellationComplete = false;
+    this.constellationGlow = 0;
+    this.activeBridgeCount = 0;
+    if (!this.obelisks || this.obelisks.length < 2) return;
+
+    const c = this.getConstellationCentroid();
+    const sorted = [...this.obelisks].sort(
+      (a, b) => Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x)
+    );
+    const linkCount = sorted.length === 2 ? 1 : sorted.length;
+    for (let i = 0; i < linkCount; i++) {
+      const a = sorted[i];
+      const b = sorted[(i + 1) % sorted.length];
+      this.constellationLinks.push({
+        id: this.entityIdCounter++,
+        aId: a.id,
+        bId: b.id,
+        spanName: CONSTELLATION_SPANS[i % CONSTELLATION_SPANS.length],
+        active: false,
+        charge: Math.max(a.resonance, b.resonance) / 100 * 0.55,
+        flowDir: a.resonance >= b.resonance ? 1 : -1,
+        resonanceWave: 0
+      });
+    }
+  }
+
+  pointToSegmentDist(px, py, ax, ay, bx, by) {
+    const abx = bx - ax;
+    const aby = by - ay;
+    const lenSq = abx * abx + aby * aby;
+    if (lenSq < 1e-4) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lenSq));
+    return Math.hypot(px - (ax + abx * t), py - (ay + aby * t));
+  }
+
+  getObeliskConnections(obId) {
+    const out = [];
+    for (const link of this.constellationLinks || []) {
+      if (link.aId !== obId && link.bId !== obId) continue;
+      const otherId = link.aId === obId ? link.bId : link.aId;
+      const other = this.obelisks.find((o) => o.id === otherId);
+      if (!other) continue;
+      const status = link.active ? "已共鸣" : (link.charge >= 0.25 ? "导流中" : "沉睡");
+      out.push({ link, other, status });
+    }
+    return out;
+  }
+
+  getStarChartVisibility() {
+    if (this.starChartMode === "off") return 0;
+    if (this.starChartMode === "on") return 1;
+    const night = 1 - this.getDaylight();
+    return Math.min(
+      1,
+      0.3 +
+        night * 0.56 +
+        this.eclipseFactor * 0.45 +
+        this.starChartPulse * 0.35 +
+        this.constellationGlow * 0.24
+    );
+  }
+
+  cycleStarChartMode() {
+    const nextMap = { auto: "on", on: "off", off: "auto" };
+    this.starChartMode = nextMap[this.starChartMode] || "auto";
+    if (this.starChartMode === "off") {
+      this.pendingEvents.push({
+        type: "starchart_mode",
+        title: "🧭 苍穹星图 · 已隐去",
+        subtitle: "画布回归纯净群岛景观，再次点击可重新唤出星轨"
+      });
+      return this.starChartMode;
+    }
+
+    this.starChartPulse = 1;
+    for (const link of this.constellationLinks || []) {
+      link.resonanceWave = 1;
+    }
+    const c = this.getConstellationCentroid();
+    this.pulses.push({ x: c.x, y: c.y, radius: 14, maxRadius: Math.min(this.width, this.height) * 0.44, alpha: 0.55, color: "255, 224, 148" });
+
+    let nudged = 0;
+    if (this.starChartBoostCooldown <= 0) {
+      this.starChartBoostCooldown = 6;
+      for (const ob of this.obelisks || []) {
+        if (!ob.awake) {
+          ob.resonance = Math.min(100, ob.resonance + 6);
+          if (ob.state === "沉睡守望" && ob.resonance > 18) ob.state = "星轨微鸣";
+          nudged++;
+          if (ob.resonance >= 100) this.awakenObelisk(ob, "星图校准共鸣");
+        }
+      }
+    }
+
+    if (this.starChartMode === "on") {
+      this.addChronicle("造物主展开苍穹星图常驻投影，五座方尖碑的星轨弦线泛起金辉。");
+      this.pendingEvents.push({
+        type: "starchart_pulse",
+        title: "🧭 苍穹星图 · 常驻展开",
+        subtitle: nudged > 0 ? `星轨校准脉动已掠过 ${nudged} 座沉睡遗迹` : "双星轨道仪与守护星座正在天穹恒常辉映"
+      });
+    } else {
+      this.pendingEvents.push({
+        type: "starchart_pulse",
+        title: "🧭 苍穹星图 · 随夜浮现",
+        subtitle: "暮色、灵夜与日食期间自动增强星轨投影"
+      });
+    }
+    return this.starChartMode;
   }
 
   awakenObelisk(ob, source = "星潮脉动") {
@@ -435,6 +582,7 @@ class AetherisWorld {
     ob.awakenedAt = this.elapsed;
     ob.state = "星穹已醒";
     ob.whisper = ob.poem;
+    this.starChartPulse = Math.max(this.starChartPulse, 1);
     this.pulses.push({ x: ob.x, y: ob.y, radius: 12, maxRadius: 290, alpha: 1, color: ob.blessing.rgb });
     for (let i = 0; i < 6; i++) {
       this.spawnLantern(ob.x + this.rng.range(-24, 24), ob.y + this.rng.range(-12, 12), ob.blessing.color);
@@ -448,12 +596,13 @@ class AetherisWorld {
     for (const st of this.settlements) {
       if (Math.hypot(st.x - ob.x, st.y - ob.y) < 320) st.lightStored += 24;
     }
-    this.addChronicle(`「${ob.name}」因${source}而觉醒，赐福【${ob.blessing.label}】：「${ob.poem}」`, true);
+    this.addChronicle(`「${ob.name}」因${source}而觉醒，点亮星宿【${ob.starName}】并赐福【${ob.blessing.label}】：「${ob.poem}」`, true);
     this.pendingEvents.push({
       type: "obelisk_awaken",
-      title: `✦ 遗迹觉醒 · ${ob.name}`,
+      title: `✦ 遗迹觉醒 · ${ob.name}（${ob.starName}）`,
       subtitle: `赐福【${ob.blessing.label}】— ${ob.poem}`
     });
+    this.updateConstellationLinks(0);
   }
 
   spawnStarCrystal(x, y) {
@@ -597,7 +746,7 @@ class AetherisWorld {
   getAuroraStrength() {
     const night = 1 - this.getDaylight();
     const base = Math.max(0, (night - 0.42) / 0.58);
-    return Math.min(1, Math.max(base, this.eclipseFactor * 1.1));
+    return Math.min(1, Math.max(base, this.eclipseFactor * 1.1) + this.constellationGlow * 0.16);
   }
   getRainIntensity() { return Math.min(1, this.rainZones.length * 0.45); }
   getPhaseName() {
@@ -668,9 +817,13 @@ class AetherisWorld {
     for (let i = this.pulses.length - 1; i >= 0; i--) { const p = this.pulses[i]; p.radius += 145 * dt; p.alpha = Math.max(0, 1 - p.radius / p.maxRadius); if (p.radius >= p.maxRadius) this.pulses.splice(i, 1); }
     for (let i = this.lanterns.length - 1; i >= 0; i--) { const l = this.lanterns[i]; l.y -= l.speed * dt; l.x += Math.sin(this.elapsed * 1.4 + l.phase) * 9 * dt; l.life -= dt; if (l.life <= 0) this.lanterns.splice(i, 1); }
 
+    if (this.starChartPulse > 0) this.starChartPulse = Math.max(0, this.starChartPulse - dt * 0.32);
+    if (this.starChartBoostCooldown > 0) this.starChartBoostCooldown = Math.max(0, this.starChartBoostCooldown - dt);
+
     this.updatePhenomenon(dt);
     this.updateMeteors(dt);
     this.updateObelisks(dt);
+    this.updateConstellationLinks(dt);
     this.updateFestival(dt, daylight);
     this.updateLanterns(dt, daylight);
     this.updateFlora(dt, daylight);
@@ -738,6 +891,26 @@ class AetherisWorld {
           this.meteorImpacts.push({ x: m.tx, y: m.ty, radius: 4, maxRadius: 56, alpha: 1, hue: m.hue });
           this.spawnStarCrystal(m.tx, m.ty);
           this.pendingEvents.push({ type: "meteor_impact", x: m.tx, y: m.ty });
+          for (const link of this.constellationLinks || []) {
+            const oa = this.obelisks.find((o) => o.id === link.aId);
+            const ob = this.obelisks.find((o) => o.id === link.bId);
+            if (!oa || !ob) continue;
+            const mx = (oa.x + ob.x) * 0.5;
+            const my = (oa.y + ob.y) * 0.5;
+            if (Math.hypot(m.tx - mx, m.ty - my) < 68) {
+              link.resonanceWave = 1;
+              this.pulses.push({ x: mx, y: my, radius: 8, maxRadius: 96, alpha: 0.78, color: "255, 224, 148" });
+              for (const end of [oa, ob]) {
+                if (!end.awake) {
+                  end.resonance = Math.min(100, end.resonance + 8);
+                  end.state = "星陨引鸣";
+                  if (end.resonance >= 100) this.awakenObelisk(end, `星陨击中「${link.spanName}」`);
+                }
+              }
+              this.addChronicle(`星陨坠近星座弦线「${link.spanName}」，星辉沿轨迹传向两端遗迹。`);
+              break;
+            }
+          }
         }
         this.meteors.splice(i, 1);
       }
@@ -808,6 +981,101 @@ class AetherisWorld {
             if (Math.hypot(w.x - ob.x, w.y - ob.y) < 150) w.energy = Math.min(w.maxEnergy, w.energy + 4 * dt);
           }
         }
+      }
+    }
+  }
+
+  updateConstellationLinks(dt) {
+    let activeCount = 0;
+    for (const link of this.constellationLinks || []) {
+      const a = this.obelisks.find((o) => o.id === link.aId);
+      const b = this.obelisks.find((o) => o.id === link.bId);
+      if (!a || !b) continue;
+
+      const bothAwake = a.awake && b.awake;
+      const oneAwake = a.awake !== b.awake;
+      const maxRes = Math.max(a.resonance || 0, b.resonance || 0) / 100;
+      const targetCharge = bothAwake ? 1 : (oneAwake ? Math.max(0.48, maxRes * 0.85) : maxRes * 0.55);
+      link.charge += dt > 0 ? (targetCharge - link.charge) * Math.min(1, dt * 2.4) : (targetCharge - link.charge);
+      link.flowDir = (a.resonance || 0) >= (b.resonance || 0) ? 1 : -1;
+      if (dt > 0 && link.resonanceWave > 0) {
+        link.resonanceWave = Math.max(0, link.resonanceWave - dt * 0.65);
+      }
+
+      // 单端已觉醒时，沿星轨向相邻沉睡方尖碑持续导流共鸣
+      if (dt > 0 && oneAwake) {
+        const sleeper = a.awake ? b : a;
+        if (!sleeper.awake) {
+          sleeper.resonance = Math.min(100, sleeper.resonance + 0.55 * dt);
+          if (sleeper.state === "沉睡守望" || sleeper.state === "星轨微鸣") {
+            sleeper.state = "星轨导流中";
+          }
+          if (sleeper.resonance >= 100) {
+            this.awakenObelisk(sleeper, `星轨「${link.spanName}」导流`);
+          }
+        }
+      }
+
+      if (bothAwake && !link.active) {
+        link.active = true;
+        link.charge = 1;
+        link.resonanceWave = 1;
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        this.pulses.push({ x: mx, y: my, radius: 10, maxRadius: 140, alpha: 0.9, color: "255, 224, 148" });
+        for (let i = 0; i < 3; i++) {
+          this.spawnLantern(mx + this.rng.range(-18, 18), my + this.rng.range(-8, 8), "#ffe49c");
+        }
+        this.addChronicle(`星座弦线「${link.spanName}」贯通：「${a.name}」与「${b.name}」结成星轨共鸣桥！`, true);
+        this.pendingEvents.push({
+          type: "bridge_active",
+          title: `✦ 星轨贯通 · ${link.spanName}`,
+          subtitle: `「${a.starName}」⇄「${b.starName}」已连结，飞艇与汐灵掠过可获星辉牵引`
+        });
+      }
+
+      if (link.active) {
+        activeCount++;
+        if (dt > 0) {
+          for (const w of this.wisps) {
+            if (this.pointToSegmentDist(w.x, w.y, a.x, a.y, b.x, b.y) < 34) {
+              w.energy = Math.min(w.maxEnergy, w.energy + 5.0 * dt);
+            }
+          }
+          for (const f of this.flora) {
+            if (this.pointToSegmentDist(f.x, f.y, a.x, a.y, b.x, b.y) < 38) {
+              f.energy = Math.min(f.maxEnergy, f.energy + 4.5 * dt);
+            }
+          }
+        }
+      }
+    }
+    this.activeBridgeCount = activeCount;
+
+    const allAwake = this.obelisks.length >= 2 && this.obelisks.every((o) => o.awake);
+    if (allAwake && !this.constellationComplete) {
+      this.constellationComplete = true;
+      this.starChartPulse = 1;
+      const c = this.getConstellationCentroid();
+      this.pulses.push({ x: c.x, y: c.y, radius: 16, maxRadius: Math.min(this.width, this.height) * 0.52, alpha: 1, color: "255, 224, 138" });
+      for (const st of this.settlements) {
+        st.lightStored += 40;
+        for (let i = 0; i < 3; i++) {
+          this.spawnLantern(st.x + this.rng.range(-18, 18), st.y - 4, "#ffe594");
+        }
+      }
+      this.addChronicle("大星座「汐光穹冕」五星归位！苍穹恒辉长照群岛，全城邦获赐 +40 光晶。", true);
+      this.pendingEvents.push({
+        type: "constellation_complete",
+        title: "✦ 大星座圆满 · 汐光穹冕",
+        subtitle: "所有远古方尖碑共鸣贯通，五星金冕永照浮空群岛"
+      });
+    }
+
+    if (this.constellationComplete && dt > 0) {
+      this.constellationGlow += (1 - this.constellationGlow) * Math.min(1, dt * 1.4);
+      for (const st of this.settlements) {
+        st.lightStored += 0.25 * dt;
       }
     }
   }
@@ -1449,6 +1717,27 @@ class AetherisWorld {
         }
       }
 
+      // 穿越已贯通的星座弦线获得「星轨牵引」加速
+      const wasOnBridge = !!sh.onStarBridge;
+      sh.onStarBridge = false;
+      for (const link of this.constellationLinks || []) {
+        if (!link.active) continue;
+        const oa = this.obelisks.find((o) => o.id === link.aId);
+        const ob = this.obelisks.find((o) => o.id === link.bId);
+        if (!oa || !ob) continue;
+        if (this.pointToSegmentDist(sh.x, sh.y, oa.x, oa.y, ob.x, ob.y) < 34) {
+          sh.onStarBridge = true;
+          speedMul *= 1.25;
+          if (!inRain && sh.boostTimer <= 0 && this.eclipseFactor <= 0.35) {
+            sh.state = "星轨牵引";
+          }
+          if (!wasOnBridge) {
+            sh.whisper = `光帆切入星座弦线「${link.spanName}」，星轨引力正在稳稳牵引我们加速！`;
+          }
+          break;
+        }
+      }
+
       // 途径星陨晶簇收集星屑加成（双倍贸易红利）
       if (!sh.starBonus) {
         for (const sc of this.starCrystals) {
@@ -1472,7 +1761,7 @@ class AetherisWorld {
       sh.angle = Math.atan2(pt.dy * sh.direction, pt.dx * sh.direction);
 
       sh.trail.push({ x: sh.x, y: sh.y });
-      const maxTrail = sh.boostTimer > 0 || this.festival ? 24 : (isNightOrEclipse ? 18 : 13);
+      const maxTrail = (sh.boostTimer > 0 || sh.onStarBridge || this.festival) ? 24 : (isNightOrEclipse ? 18 : 13);
       while (sh.trail.length > maxTrail) sh.trail.shift();
 
       if (sh.t >= 1 || sh.t <= 0) {
