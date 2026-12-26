@@ -187,6 +187,7 @@ html, body {
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
 .dot.ship { background: #ffd47a; box-shadow: 0 0 8px #ffd47a; border-radius: 2px 6px 6px 2px; width: 10px; height: 7px; }
+.dot.gene { background: #d694ff; box-shadow: 0 0 8px #d694ff; border-radius: 50%; border: 1px solid #fff0ff; }
 
 .controls-group {
   display: flex;
@@ -594,6 +595,117 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
+}
+
+.sparkline-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.sparkline-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sparkline-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.subspecies-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 112px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.subspecies-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 24, 46, 0.62);
+  color: var(--text-primary);
+  font-size: 10.5px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.subspecies-chip:hover {
+  transform: translateY(-1px);
+  background: rgba(92, 225, 230, 0.12);
+}
+
+.subspecies-chip.rare {
+  box-shadow: 0 0 10px rgba(255, 224, 140, 0.18);
+}
+
+.subspecies-chip .sp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.subspecies-chip .sp-meta {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gene-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(154, 179, 209, 0.18);
+}
+
+.gene-row {
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.gene-track {
+  height: 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.gene-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.25s ease;
+}
+
+.gene-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.gene-lineage {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 3px;
 }
 
 @media (max-width: 900px) {

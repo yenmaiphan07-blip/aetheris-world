@@ -1,4 +1,4 @@
-// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 3 纪元 · 星帆云航 · 浮空商路）
+// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 4 纪元 · 星脉衍化 · 亚种纪年）
 
 class AetherisRenderer {
   constructor(canvas, world) {
@@ -281,20 +281,45 @@ class AetherisRenderer {
   }
 
   drawFlora(ctx, daylight, elapsed, eclipse = 0) {
-    const glowBoost = Math.min(1.25, 0.65 + (1 - daylight) * 0.35 + eclipse * 0.4);
+    const glowBoost = Math.min(1.3, 0.68 + (1 - daylight) * 0.35 + eclipse * 0.42);
     for (const f of this.world.flora) {
-      const r = 2 + (f.energy / 100) * 4.2 + eclipse * 0.9;
-      const p = 0.84 + 0.16 * Math.sin(elapsed * 2 + f.phase);
-      if (eclipse > 0.25) {
-        ctx.fillStyle = `hsla(${f.hue}, 95%, 78%, ${(0.18 * eclipse).toFixed(2)})`;
+      const sz = f.sizeGene || 1;
+      const gl = f.glowGene || 1;
+      const r = (2 + (f.energy / Math.max(1, f.maxEnergy)) * 4.0 + eclipse * 0.9) * sz;
+      const p = 0.85 + 0.15 * Math.sin(elapsed * 2 + f.phase);
+      const isRare = Boolean(f.rareVariant);
+      const isLumina = f.trait && f.trait.id === "lumina";
+
+      // 基因灵辉光晕（稀有突变与高灵辉性状明显更耀眼）
+      if (eclipse > 0.25 || isRare || isLumina || gl > 1.2) {
+        const haloR = r * (isRare ? 2.8 : 2.15) * gl * p;
+        const haloAlpha = Math.min(0.32, (isRare ? 0.24 : 0.14) * glowBoost + eclipse * 0.1);
+        ctx.fillStyle = `hsla(${f.hue}, 95%, ${isRare ? 82 : 76}%, ${haloAlpha.toFixed(2)})`;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, r * 2.1 * p, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, haloR, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = `hsla(${f.hue}, 82%, 70%, ${Math.min(1, 0.75 * glowBoost).toFixed(2)})`;
+
+      // 高世代花环（gen >= 3）或稀有光孢外环
+      if ((f.gen || 1) >= 3 || isRare) {
+        ctx.strokeStyle = `hsla(${f.hue}, 92%, 86%, ${(isRare ? 0.56 : 0.32).toFixed(2)})`;
+        ctx.lineWidth = isRare ? 1.15 : 0.85;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, r * 1.48 * p, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `hsla(${f.hue}, ${isRare ? 94 : 84}%, ${isRare ? 76 : 70}%, ${Math.min(1, 0.78 * glowBoost).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(f.x, f.y, r * p, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isRare) {
+        ctx.fillStyle = "rgba(255, 252, 230, 0.92)";
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, Math.max(1.2, r * 0.36 * p), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -581,9 +606,16 @@ class AetherisRenderer {
 
   drawWisps(ctx, elapsed) {
     for (const w of this.world.wisps) {
+      const sz = w.sizeGene || 1;
+      const gl = w.glowGene || 1;
+      const isRare = Boolean(w.rareVariant);
+      const isElder = (w.gen || 1) >= 3;
+      const pulse = 0.84 + 0.16 * Math.sin(elapsed * 4 + w.phase);
+      const r = 4 * sz * pulse;
+
       if (w.trail && w.trail.length > 1) {
-        ctx.strokeStyle = `hsla(${w.hue}, 90%, 76%, 0.28)`;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `hsla(${w.hue}, 92%, 78%, ${(isRare ? 0.48 : 0.28).toFixed(2)})`;
+        ctx.lineWidth = (isRare ? 2.1 : 1.4) * Math.min(1.25, sz);
         ctx.beginPath();
         ctx.moveTo(w.trail[0].x, w.trail[0].y);
         for (let i = 1; i < w.trail.length; i++) {
@@ -591,29 +623,90 @@ class AetherisRenderer {
         }
         ctx.stroke();
       }
-      const r = 4 * (0.84 + 0.16 * Math.sin(elapsed * 4 + w.phase));
-      ctx.fillStyle = `hsla(${w.hue}, 92%, 82%, 0.85)`;
+
+      // 遗传灵辉光晕
+      const auraR = r * (isRare ? 3.8 : 2.6) * gl;
+      const aura = ctx.createRadialGradient(w.x, w.y, 1, w.x, w.y, auraR);
+      aura.addColorStop(0, `hsla(${w.hue}, 96%, 86%, ${(isRare ? 0.44 : 0.22).toFixed(2)})`);
+      aura.addColorStop(1, `hsla(${w.hue}, 90%, 72%, 0)`);
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 稀有突变或高世代汐灵的星轨环纹
+      if (isRare || isElder) {
+        ctx.strokeStyle = `hsla(${w.hue}, 95%, 88%, ${(isRare ? 0.62 : 0.34).toFixed(2)})`;
+        ctx.lineWidth = isRare ? 1.15 : 0.8;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, r * 1.95 + Math.sin(elapsed * 3.2 + w.phase) * 0.8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `hsla(${w.hue}, 94%, ${isRare ? 88 : 82}%, 0.9)`;
       ctx.beginPath();
       ctx.arc(w.x, w.y, r, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isRare) {
+        ctx.fillStyle = "#fff9e0";
+        ctx.beginPath();
+        ctx.moveTo(w.x, w.y - r * 0.65);
+        ctx.lineTo(w.x + r * 0.45, w.y);
+        ctx.lineTo(w.x, w.y + r * 0.65);
+        ctx.lineTo(w.x - r * 0.45, w.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      if (this.world.selectedEntity === w || (isRare && this.camera.zoom >= 0.9) || this.camera.zoom >= 1.45) {
+        ctx.font = "9.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.fillStyle = isRare ? (w.spColor || "#ffe58c") : "rgba(218, 240, 255, 0.78)";
+        ctx.textAlign = "center";
+        ctx.fillText(`${isRare ? "✦ " : ""}${w.name}·G${w.gen || 1}`, w.x, w.y - r - 6);
+      }
     }
   }
 
   drawShardwings(ctx, elapsed) {
     for (const s of this.world.shardwings) {
       const ang = Math.atan2(s.vy, s.vx);
-      const flap = Math.sin(elapsed * 12 + s.phase) * 1.5;
+      const flap = Math.sin(elapsed * 12 + s.phase) * 1.6;
+      const sz = s.sizeGene || 1;
+      const gl = s.glowGene || 1;
+      const hue = typeof s.hue === "number" ? s.hue : 340;
+      const isRare = Boolean(s.rareVariant);
+
       ctx.save();
       ctx.translate(s.x, s.y);
+
+      if (isRare || gl > 1.2) {
+        const haloR = 14 * sz * gl;
+        const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, haloR);
+        halo.addColorStop(0, `hsla(${hue}, 96%, 78%, ${(isRare ? 0.36 : 0.2).toFixed(2)})`);
+        halo.addColorStop(1, `hsla(${hue}, 96%, 70%, 0)`);
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.rotate(ang);
-      ctx.fillStyle = "#ff6e9c";
+      ctx.scale(sz, sz);
+      ctx.fillStyle = `hsla(${hue}, ${isRare ? 95 : 88}%, ${isRare ? 74 : 70}%, 0.94)`;
       ctx.beginPath();
-      ctx.moveTo(7, 0);
-      ctx.lineTo(-5, -5 + flap);
+      ctx.moveTo(7.5, 0);
+      ctx.lineTo(-5.2, -5.2 + flap);
       ctx.lineTo(-2, 0);
-      ctx.lineTo(-5, 5 - flap);
+      ctx.lineTo(-5.2, 5.2 - flap);
       ctx.closePath();
       ctx.fill();
+
+      if (isRare) {
+        ctx.strokeStyle = "rgba(255, 250, 224, 0.78)";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
@@ -664,10 +757,20 @@ class AetherisRenderer {
     for (const p of this.world.pulses) {
       const rgb = p.color || "92, 225, 230";
       ctx.strokeStyle = `rgba(${rgb}, ${(p.alpha * 0.85).toFixed(3)})`;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = p.doubleRing ? 2.6 : 2.4;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.stroke();
+
+      if (p.doubleRing) {
+        ctx.strokeStyle = `rgba(255, 228, 150, ${(p.alpha * 0.58).toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(4, p.radius * 0.72), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
   }
 
@@ -890,12 +993,14 @@ class AetherisRenderer {
       e.type === "whale" ? 56 :
       e.type === "obelisk" ? 34 :
       e.type === "settlement" ? 28 :
-      e.type === "skyship" ? 24 : 18;
+      e.type === "skyship" ? 24 :
+      e.type === "flora" ? 13 : 18;
     ctx.strokeStyle =
       e.type === "obelisk" && e.blessing ? e.blessing.color :
       e.type === "settlement" && e.emblemColor ? e.emblemColor :
       e.type === "skyship" ? (e.color || "#ffcf7c") :
-      e.type === "starCrystal" ? "#ffcf7c" : "#5ce1e6";
+      e.type === "starCrystal" ? "#ffcf7c" :
+      e.spColor ? e.spColor : "#5ce1e6";
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();

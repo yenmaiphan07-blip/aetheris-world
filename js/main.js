@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 星帆云航 · 浮空商路）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 4 纪元 · 星脉衍化 · 亚种纪年）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.3.0",
-    eraNumber: 3,
-    eraName: "星帆云航 · 浮空商路",
+    version: "1.4.0",
+    eraNumber: 4,
+    eraName: "星脉衍化 · 亚种纪年",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -62,7 +62,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "星帆云航 · 浮空商路");
+  setText("era-name-text", cfg.eraName || "星脉衍化 · 亚种纪年");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -178,6 +178,14 @@
         if (continuous) return;
         world.triggerTidePulse(pos.x, pos.y);
         audio.playPulseChord();
+        break;
+      }
+      case "mutate": {
+        if (continuous) return;
+        const res = world.triggerMutationWave(pos.x, pos.y);
+        processPendingEvents();
+        audio.playMutationChime(res && res.rareCount > 0);
+        updateHUD();
         break;
       }
     }
@@ -369,7 +377,7 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。点击顶部「⛵ 启航」可增派商艇或唤起顺风灵潮。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的汐灵、光孢、晶翼掠影、光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、微民或聚落，可检视其基因图谱与家谱代数；使用底部「🧬 灵脉突变」可催化周边物种演化。</div>`;
       return;
     }
 
@@ -379,13 +387,15 @@
       colonizer: "拓荒星帆"
     };
 
+    const isGenetic = ent.type === "wisp" || ent.type === "shardwing" || ent.type === "flora";
     const typeLabels = {
       whale: "深海巨兽",
       skyship: shipKindLabels[ent.kind] || "光帆飞艇",
       obelisk: ent.awake ? "已觉醒遗迹" : "沉睡遗迹",
       starCrystal: "星陨矿脉",
-      wisp: "浮游汐灵",
-      shardwing: "晶翼掠影",
+      flora: ent.subspecies ? `${ent.subspecies} · G${ent.gen || 1}` : "光孢藻",
+      wisp: ent.subspecies ? `${ent.subspecies} · G${ent.gen || 1}` : "浮游汐灵",
+      shardwing: ent.subspecies ? `${ent.subspecies} · G${ent.gen || 1}` : "晶翼掠影",
       kin: "筑光微民",
       settlement: `第 ${ent.tier} 阶聚落`
     };
@@ -408,6 +418,8 @@
       barLabel = ent.dockTimer > 0 ? "泊港装卸货物中" : `航程进度 · 已航行 ${ent.trips || 0} 趟`;
     } else if (ent.type === "starCrystal") {
       barLabel = `星陨余能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
+    } else if (ent.type === "flora") {
+      barLabel = `光孢蓄能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
     } else {
       barLabel = `生命灵能：${Math.floor(ent.energy || 0)} / ${ent.maxEnergy || 100}`;
     }
@@ -437,6 +449,34 @@
       extraChipHtml = `<div class="blessing-chip" style="border-color:${c};color:${c}">⛵ 货舱：【${ent.cargoName}】· 价值 +${ent.cargoValue} 光晶${ent.starBonus ? "（星陨双倍）" : ""}</div>`;
     } else if (ent.type === "settlement" && ent.emblemLabel) {
       extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.emblemColor};color:${ent.emblemColor}">⚑ ${ent.emblemLabel} · 航运进账 +${ent.tradeProfit || 0} 光晶</div>`;
+    } else if (isGenetic && ent.trait) {
+      const tc = ent.rareVariant ? "#ffe58c" : (ent.trait.color || ent.spColor || "#5ce1e6");
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${tc};color:${tc}">${ent.rareVariant ? "✦ 稀有变种 · " : "🧬 性状："}${ent.trait.label} · ${ent.trait.desc}</div>`;
+    }
+
+    let genomeHtml = "";
+    if (isGenetic) {
+      const sizePct = Math.max(8, Math.min(100, (((ent.sizeGene || 1) - 0.7) / 0.9) * 100));
+      const glowPct = Math.max(8, Math.min(100, (((ent.glowGene || 1) - 0.65) / 1.2) * 100));
+      const thirdLabel = ent.type === "flora" ? "色相" : "移速";
+      const thirdVal = ent.type === "flora"
+        ? `${Math.round(ent.hue || 0)}°`
+        : `${(ent.speedGene || 1).toFixed(2)}x`;
+      const thirdPct = ent.type === "flora"
+        ? Math.max(6, Math.min(100, ((ent.hue || 0) / 360) * 100))
+        : Math.max(8, Math.min(100, (((ent.speedGene || 1) - 0.7) / 0.85) * 100));
+      const thirdFill = ent.type === "flora"
+        ? `hsl(${Math.round(ent.hue || 160)}, 90%, 72%)`
+        : `linear-gradient(90deg, #5ce1e6, #b68cff)`;
+      const lineageText = `家谱：${ent.lineageName || "初生系"} · 突变 ${ent.mutationCount || 0} 次${ent.parentSubspecies && ent.parentSubspecies !== ent.subspecies ? `（由「${ent.parentSubspecies}」演化）` : ""}`;
+      genomeHtml = `
+        <div class="gene-lineage">${lineageText}</div>
+        <div class="gene-grid">
+          <div class="gene-row"><span>体型</span><div class="gene-track"><div class="gene-fill" style="width:${sizePct.toFixed(0)}%;background:#5ee6a8"></div></div><span class="gene-val">${(ent.sizeGene || 1).toFixed(2)}x</span></div>
+          <div class="gene-row"><span>灵辉</span><div class="gene-track"><div class="gene-fill" style="width:${glowPct.toFixed(0)}%;background:#ffe58c"></div></div><span class="gene-val">${(ent.glowGene || 1).toFixed(2)}x</span></div>
+          <div class="gene-row"><span>${thirdLabel}</span><div class="gene-track"><div class="gene-fill" style="width:${thirdPct.toFixed(0)}%;background:${thirdFill}"></div></div><span class="gene-val">${thirdVal}</span></div>
+        </div>
+      `;
     }
 
     const barStyle =
@@ -446,6 +486,8 @@
         ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.color || "#ffcf7c"}, #5ce1e6)`
         : ent.type === "settlement" && ent.emblemColor
         ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.emblemColor}, #fff2c2)`
+        : isGenetic && ent.spColor
+        ? `width:${pct.toFixed(1)}%;background:linear-gradient(90deg, ${ent.spColor}, #fff4d2)`
         : `width:${pct.toFixed(1)}%`;
 
     box.innerHTML = `
@@ -462,6 +504,7 @@
       <div class="energy-bar-track">
         <div class="energy-bar-fill" style="${barStyle}"></div>
       </div>
+      ${genomeHtml}
       <div class="whisper">“${ent.whisper || "……"}”</div>
     `;
   }
@@ -489,6 +532,9 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "skyship_trade") {
         audio.playTradeBell();
+      } else if (evt.type === "species_mutation" || evt.type === "mutation_wave") {
+        audio.playMutationChime(Boolean(evt.isRare));
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -500,17 +546,19 @@
     const h = sparkCanvas.height;
     sparkCtx.clearRect(0, 0, w, h);
 
+    const maxMutants = Math.max(24, ...world.history.map((pt) => pt.mutants || 0));
     const series = [
       { key: "flora", color: "#5ee6a8", max: 240 },
       { key: "wisps", color: "#5ce1e6", max: 90 },
       { key: "shardwings", color: "#ff6e9c", max: 26 },
       { key: "kin", color: "#ffbe6b", max: 64 },
-      { key: "ships", color: "#ffe58c", max: 10 }
+      { key: "ships", color: "#ffe58c", max: 10 },
+      { key: "mutants", color: "#d694ff", max: maxMutants }
     ];
 
     for (const s of series) {
       sparkCtx.strokeStyle = s.color;
-      sparkCtx.lineWidth = s.key === "ships" ? 1.25 : 1.6;
+      sparkCtx.lineWidth = s.key === "ships" || s.key === "mutants" ? 1.3 : 1.6;
       sparkCtx.beginPath();
       world.history.forEach((pt, idx) => {
         const x = (idx / Math.max(1, world.history.length - 1)) * (w - 8) + 4;
@@ -525,6 +573,54 @@
   let uiTimer = 0;
   let lastChronicleLen = -1;
   let lastTopText = "";
+  let lastSubspeciesSig = "";
+
+  function updateSubspeciesStrip() {
+    const strip = byId("subspecies-strip");
+    if (!strip || typeof world.getSubspeciesCatalog !== "function") return;
+    const catalog = world.getSubspeciesCatalog();
+    setText("subspecies-summary", `${catalog.length}种 · 突变${world.totalMutations || 0}次`);
+    const sig = catalog.map((c) => `${c.name}:${c.count}:${c.maxGen}`).join("|");
+    if (sig === lastSubspeciesSig) return;
+    lastSubspeciesSig = sig;
+    strip.innerHTML = "";
+    for (const sp of catalog) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `subspecies-chip${sp.rare ? " rare" : ""}`;
+      chip.style.borderColor = sp.rare ? sp.color : "rgba(255,255,255,0.14)";
+      chip.title = `点击追踪最高世代「${sp.name}」（最高第 ${sp.maxGen} 代，现存 ${sp.count}）`;
+
+      const dot = document.createElement("span");
+      dot.className = "sp-dot";
+      dot.style.background = sp.color;
+      dot.style.boxShadow = `0 0 6px ${sp.color}`;
+
+      const name = document.createElement("span");
+      name.textContent = sp.rare ? `✦ ${sp.name}` : sp.name;
+
+      const meta = document.createElement("span");
+      meta.className = "sp-meta";
+      meta.textContent = `${sp.count}·G${sp.maxGen}`;
+
+      chip.appendChild(dot);
+      chip.appendChild(name);
+      chip.appendChild(meta);
+      chip.addEventListener("click", () => {
+        const specimen = world.findSpecimenBySubspecies(sp.name);
+        if (specimen) {
+          world.selectedEntity = specimen;
+          renderer.camera.x = world.width / 2 - specimen.x;
+          renderer.camera.y = world.height / 2 - specimen.y;
+          audio.playSeedPluck();
+          updateInspectorUI();
+        } else {
+          showEventToast(`🧬 ${sp.name}`, "该亚种目前处于蛰伏状态，可使用「灵脉突变」再次唤醒");
+        }
+      });
+      strip.appendChild(chip);
+    }
+  }
 
   function updateHUD() {
     setText("stat-day", `第 ${world.dayCount} 昼夜 · ${world.getSeasonName()} · ${world.getPhaseName()}`);
@@ -537,8 +633,11 @@
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
     setText("stat-obelisk", `${awakeOb}/${totalOb}`);
     setText("stat-ship", `${(world.skyships || []).length} (${(world.tradeRoutes || []).length}线)`);
+    const spCount = Object.keys(world.subspeciesRegistry || {}).length;
+    setText("stat-gene", `${world.maxGen || 1}代·${spCount}种`);
 
     updateInspectorUI();
+    updateSubspeciesStrip();
     drawSparklines();
 
     const list = byId("chronicle-list");
