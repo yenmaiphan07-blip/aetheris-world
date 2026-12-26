@@ -91,8 +91,9 @@ const OBELISK_POEMS = [
 ];
 
 const WHISPERS = {
-  wisp: ["双日的潮汐正在呼唤远方的光孢……", "乘着青冥月的微风漂流真安心。", "刚才那阵灵雨的味道像碎裂的星尘。", "要离那些红色晶翼远一点才行。"],
-  shardwing: ["高空的风流清晰地映出下方游弋的微光。", "双翼划过极光时，水晶会发出低鸣。", "巡视群岛是掠影一族古老的本能。", "今日的猎场比昨日更加丰饶。"],
+  wisp: ["双日的潮汐正在呼唤远方的光孢……", "乘着青冥月的微风漂流真安心。", "刚才那阵灵雨的味道像碎裂的星尘。", "要离那些红色晶翼远一点才行。", "体内流转的荧光，似乎延续着先祖走过的潮汐。"],
+  shardwing: ["高空的风流清晰地映出下方游弋的微光。", "双翼划过极光时，水晶会发出低鸣。", "巡视群岛是掠影一族古老的本能。", "今日的猎场比昨日更加丰饶。", "羽色随着世代迁徙渐渐染上了天空的颜色。"],
+  flora: ["根脉铭记着上一次灵雨与星陨的温度。", "叶片间的光斑正随季节悄然改变色相。", "微民采走的光孢，会在下一缕阳光里重新绽放。"],
   kin: ["我们在高处筑起灯塔，这样双星就能看见我们。", "把今日的潮汐刻进光晶石碑里吧。", "听说海那边的岛屿也亮起了温暖的火光。", "每当极光垂落，长老便会讲述创世之夜的故事。", "远古方尖碑的低鸣，仿佛在指引我们追寻星辰。"],
   settlement: ["穹顶晶塔正柔和地汇聚着潮汐灵能。", "广场上的光晶炉火昼夜不息，照亮归途。", "微民们正在观测青冥月的轨道偏角。", "港口的光帆灯塔已点亮，迎候远航归来的商艇。"],
   whale: ["灵海深处的古老共鸣……", "群岛在我的脊背影子里呼吸。", "星辰的碎片，正缓缓沉入梦境。"],
@@ -106,6 +107,78 @@ const WHISPERS = {
     "我们顺着沧溟鲸灵的歌声校对航向，从未迷途。"
   ]
 };
+
+const SEASON_HUES = [156, 42, 210, 266];
+
+function wrapHue(h) {
+  return ((h % 360) + 360) % 360;
+}
+
+function clampGene(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function lerpHue(a, b, t) {
+  let diff = ((b - a + 540) % 360) - 180;
+  return wrapHue(a + diff * t);
+}
+
+function classifyWispSubspecies(genes) {
+  const h = wrapHue(genes.hue);
+  if (genes.glow >= 1.32 && genes.size >= 1.1) {
+    return { id: "astral", label: "星耀异种", color: "#fff0b3", rgb: "255, 240, 179", rare: true };
+  }
+  if (h >= 24 && h < 76) {
+    return { id: "amber", label: "琥珀汐灵", color: "#ffbe6b", rgb: "255, 190, 107", rare: false };
+  }
+  if (h >= 76 && h < 172) {
+    return { id: "jade", label: "翠羽汐灵", color: "#5ee6a8", rgb: "94, 230, 168", rare: false };
+  }
+  if (h >= 172 && h < 224) {
+    return { id: "azure", label: "青冥汐灵", color: "#5ce1e6", rgb: "92, 225, 230", rare: false };
+  }
+  if (h >= 224 && h < 300) {
+    return { id: "violet", label: "紫岚汐灵", color: "#b68cff", rgb: "182, 140, 255", rare: false };
+  }
+  return { id: "rose", label: "绯暮汐灵", color: "#ff7eb6", rgb: "255, 126, 182", rare: false };
+}
+
+function classifyFloraSubspecies(genes) {
+  const h = wrapHue(genes.hue);
+  if (genes.glow >= 1.34) {
+    return { id: "astralFlora", label: "星辉异株", color: "#fff1b8", rgb: "255, 241, 184", rare: true };
+  }
+  if (h >= 24 && h < 78) {
+    return { id: "solarFlora", label: "曜金光孢", color: "#ffcf7c", rgb: "255, 207, 124", rare: false };
+  }
+  if (h >= 78 && h < 192) {
+    return { id: "jadeFlora", label: "翡翠苔孢", color: "#5ee6a8", rgb: "94, 230, 168", rare: false };
+  }
+  if (h >= 192 && h < 268) {
+    return { id: "frostFlora", label: "霜晶璃孢", color: "#7cc8ff", rgb: "124, 200, 255", rare: false };
+  }
+  if (h >= 268 && h < 316) {
+    return { id: "violetFlora", label: "紫岚雾孢", color: "#b68cff", rgb: "182, 140, 255", rare: false };
+  }
+  return { id: "crimsonFlora", label: "绯林火孢", color: "#ff80ab", rgb: "255, 128, 171", rare: false };
+}
+
+function classifyShardwingSubspecies(genes) {
+  const h = wrapHue(genes.hue);
+  if (genes.speed >= 1.22 && genes.glow >= 1.22) {
+    return { id: "sovereignWing", label: "天霄王羽", color: "#ffe59c", rgb: "255, 229, 156", rare: true };
+  }
+  if (h >= 24 && h < 80) {
+    return { id: "solarWing", label: "曜金掠影", color: "#ffbe6b", rgb: "255, 190, 107", rare: false };
+  }
+  if (h >= 165 && h < 245) {
+    return { id: "azureWing", label: "苍澜掠影", color: "#5ce1e6", rgb: "92, 225, 230", rare: false };
+  }
+  if (h >= 245 && h < 316) {
+    return { id: "violetWing", label: "紫穹掠影", color: "#c299ff", rgb: "194, 153, 255", rare: false };
+  }
+  return { id: "crimsonWing", label: "绯晶掠影", color: "#ff6e9c", rgb: "255, 110, 156", rare: false };
+}
 
 class AetherisWorld {
   constructor(width, height, seed = 20261221) {
@@ -148,6 +221,11 @@ class AetherisWorld {
     this.lanternTimer = 0;
     this.colonizeCooldown = 40;
     this.skyshipNameIndex = 0;
+    this.mutationCount = 0;
+    this.maxGeneration = 1;
+    this.discoveredSubspecies = new Set();
+    this.lastMutationEventTime = -10;
+    this.floraNameCounter = 1;
 
     this.generateStars();
     this.generateClouds();
@@ -155,6 +233,7 @@ class AetherisWorld {
     this.generateObelisks();
     this.seedInitialLife();
     this.spawnWhale();
+    this.addChronicle("灵韵衍变开启：光孢、汐灵与晶翼携带着可遗传基因随潮汐分化。", true);
     this.addChronicle("星帆云航启幕：光帆飞艇升空，跨岛商路连通群岛灯塔。", true);
     this.addChronicle("星陨神谕降世：远古星辰方尖碑在群岛深处静候唤醒。", true);
     this.addChronicle("创世纪开启：双星「琥珀阳」与「青冥月」照亮浮空群岛。", true);
@@ -244,13 +323,276 @@ class AetherisWorld {
     if (e < 0.61) return "浮光苔原"; if (e < 0.77) return "绯红林冠"; return "灰烬玄武峰";
   }
 
+  getMutationContext(x, y) {
+    let boost = 0;
+    let huePull = SEASON_HUES[this.season] || 156;
+    let hueWeight = 0.08;
+    let source = `${this.getSeasonName()}流风`;
+
+    if (this.eclipseFactor > 0.3) {
+      boost += 0.34 * this.eclipseFactor;
+      huePull = 276;
+      hueWeight = Math.max(hueWeight, 0.28 * this.eclipseFactor);
+      source = "双星日食";
+    }
+    for (const sc of this.starCrystals) {
+      if (Math.hypot(sc.x - x, sc.y - y) < 130) {
+        boost += 0.44;
+        huePull = sc.hue;
+        hueWeight = 0.48;
+        source = "星陨辐射";
+        break;
+      }
+    }
+    for (const ob of this.obelisks) {
+      if (ob.awake && Math.hypot(ob.x - x, ob.y - y) < 170) {
+        boost += 0.3;
+        if (hueWeight < 0.42) {
+          huePull = ob.blessing.hue;
+          hueWeight = 0.38;
+          source = `${ob.name}共鸣`;
+        }
+        break;
+      }
+    }
+    for (const w of this.whales) {
+      if (Math.hypot(w.x - x, w.y - y) < 150) {
+        boost += 0.22;
+        if (hueWeight < 0.3) {
+          huePull = 258;
+          hueWeight = 0.28;
+          source = "鲸歌滋养";
+        }
+        break;
+      }
+    }
+    for (const z of this.rainZones) {
+      if (Math.hypot(z.x - x, z.y - y) < z.radius) {
+        boost += 0.16;
+        if (hueWeight < 0.22) {
+          huePull = 192;
+          hueWeight = 0.2;
+          source = "灵雨洗礼";
+        }
+        break;
+      }
+    }
+    return { boost: Math.min(0.85, boost), huePull, hueWeight, source };
+  }
+
+  mutateGenes(parentGenes, x, y, kind = "wisp", forced = false) {
+    const ctx = this.getMutationContext(x, y);
+    const chance = forced ? 1.0 : Math.min(0.8, 0.12 + ctx.boost);
+    const isMutant = this.rng.next() < chance;
+    const spread = forced ? 0.22 : (isMutant ? 0.16 : 0.055);
+    const hueJitter = forced ? 48 : (isMutant ? 28 : 9);
+
+    const nextHue = wrapHue(
+      lerpHue(parentGenes.hue, ctx.huePull, isMutant ? ctx.hueWeight : ctx.hueWeight * 0.35) +
+      this.rng.range(-hueJitter, hueJitter)
+    );
+    const bias = forced ? 0.11 : (isMutant ? 0.025 : 0);
+    const genes = {
+      hue: nextHue,
+      size: clampGene((parentGenes.size || 1) + this.rng.range(-spread, spread) + bias * 0.85, 0.72, 1.55),
+      speed: clampGene((parentGenes.speed || 1) + this.rng.range(-spread, spread) + bias * 0.85, 0.72, 1.48),
+      glow: clampGene((parentGenes.glow || 1) + this.rng.range(-spread, spread) + bias * 1.1, 0.75, 1.68),
+      efficiency: clampGene((parentGenes.efficiency || 1) + this.rng.range(-spread * 0.75, spread * 0.85) + bias * 0.55, 0.8, 1.52)
+    };
+
+    if (isMutant) {
+      this.mutationCount += 1;
+    }
+    return { genes, isMutant, mutationSource: isMutant ? ctx.source : null };
+  }
+
+  applySubspeciesToWisp(wisp, notify = false) {
+    const sub = classifyWispSubspecies(wisp.genes);
+    wisp.hue = wisp.genes.hue;
+    wisp.subspecies = sub.label;
+    wisp.subspeciesId = sub.id;
+    wisp.subspeciesColor = sub.color;
+    wisp.subspeciesRgb = sub.rgb;
+    wisp.isRare = sub.rare;
+
+    if (!notify) {
+      this.discoveredSubspecies.add(sub.id);
+      return;
+    }
+    const isNewSub = !this.discoveredSubspecies.has(sub.id);
+    if (isNewSub) this.discoveredSubspecies.add(sub.id);
+
+    if (sub.rare || isNewSub) {
+      this.pulses.push({ x: wisp.x, y: wisp.y, radius: 4, maxRadius: sub.rare ? 88 : 64, alpha: 0.85, color: sub.rgb });
+      this.addChronicle(
+        sub.rare
+          ? `稀有异种诞生！第 ${wisp.generation} 代「${wisp.name}」受${wisp.mutationSource || "潮汐"}感召，演化为【${sub.label}】！`
+          : `发现新亚种：【${sub.label}】「${wisp.name}」（第 ${wisp.generation} 代）现身${this.sampleBiome(wisp.x, wisp.y)}！`,
+        true
+      );
+      if (this.elapsed - this.lastMutationEventTime > 4) {
+        this.lastMutationEventTime = this.elapsed;
+        this.pendingEvents.push({
+          type: "mutation_birth",
+          rare: sub.rare,
+          toast: true,
+          title: sub.rare ? `🧬 稀有异种 · ${sub.label}` : `🧬 新亚种演化 · ${sub.label}`,
+          subtitle: `第 ${wisp.generation} 代「${wisp.name}」于${this.sampleBiome(wisp.x, wisp.y)}完成蜕变`
+        });
+      }
+    } else if (wisp.isMutant && this.elapsed - this.lastMutationEventTime > 6) {
+      this.lastMutationEventTime = this.elapsed;
+      this.pulses.push({ x: wisp.x, y: wisp.y, radius: 4, maxRadius: 42, alpha: 0.62, color: sub.rgb });
+      this.pendingEvents.push({ type: "mutation_birth", rare: false, toast: false });
+    }
+  }
+
+  applySubspeciesToFlora(item) {
+    const sub = classifyFloraSubspecies(item.genes);
+    item.hue = item.genes.hue;
+    item.subspecies = sub.label;
+    item.subspeciesId = sub.id;
+    item.subspeciesColor = sub.color;
+    item.subspeciesRgb = sub.rgb;
+    item.isRare = sub.rare;
+  }
+
+  applySubspeciesToShardwing(sw, notify = false) {
+    const sub = classifyShardwingSubspecies(sw.genes);
+    sw.hue = sw.genes.hue;
+    sw.subspecies = sub.label;
+    sw.subspeciesId = sub.id;
+    sw.subspeciesColor = sub.color;
+    sw.subspeciesRgb = sub.rgb;
+    sw.isRare = sub.rare;
+    if (notify && sub.rare && !this.discoveredSubspecies.has(sub.id)) {
+      this.discoveredSubspecies.add(sub.id);
+      this.pulses.push({ x: sw.x, y: sw.y, radius: 6, maxRadius: 96, alpha: 0.9, color: sub.rgb });
+      this.addChronicle(`天穹异变！第 ${sw.generation} 代晶翼「${sw.name}」蜕变为稀有【${sub.label}】！`, true);
+      this.pendingEvents.push({
+        type: "mutation_birth",
+        rare: true,
+        toast: true,
+        title: `🧬 稀有晶翼 · ${sub.label}`,
+        subtitle: `第 ${sw.generation} 代「${sw.name}」羽翼流转着双星辉光`
+      });
+    } else {
+      this.discoveredSubspecies.add(sub.id);
+    }
+  }
+
+  getSubspeciesStats() {
+    const map = new Map();
+    let totalSize = 0;
+    let totalGlow = 0;
+    for (const w of this.wisps) {
+      const id = w.subspeciesId || "azure";
+      if (!map.has(id)) {
+        map.set(id, { id, label: w.subspecies || "青冥汐灵", color: w.subspeciesColor || "#5ce1e6", count: 0, rare: !!w.isRare });
+      }
+      map.get(id).count += 1;
+      totalSize += w.genes ? w.genes.size : 1;
+      totalGlow += w.genes ? w.genes.glow : 1;
+    }
+    const wispGroups = [...map.values()].sort((a, b) => b.count - a.count);
+    const floraMutants = this.flora.filter((f) => f.isMutant || f.isRare).length;
+    const count = Math.max(1, this.wisps.length);
+    return {
+      wispGroups,
+      totalWisps: this.wisps.length,
+      floraMutants,
+      maxGeneration: this.maxGeneration,
+      mutationCount: this.mutationCount,
+      avgSize: totalSize / count,
+      avgGlow: totalGlow / count
+    };
+  }
+
+  triggerEvolutionBloom() {
+    let mutatedCount = 0;
+    let rareCount = 0;
+    const pickRandom = (arr, n) => {
+      const copy = [...arr];
+      const out = [];
+      for (let i = 0; i < n && copy.length > 0; i++) {
+        const idx = Math.floor(this.rng.next() * copy.length);
+        out.push(copy.splice(idx, 1)[0]);
+      }
+      return out;
+    };
+
+    const targetsW = pickRandom(this.wisps, Math.min(8, this.wisps.length));
+    for (const w of targetsW) {
+      const res = this.mutateGenes(w.genes, w.x, w.y, "wisp", true);
+      w.genes = res.genes;
+      w.isMutant = true;
+      w.mutationSource = "灵韵进化潮";
+      w.generation = (w.generation || 1) + 1;
+      this.maxGeneration = Math.max(this.maxGeneration, w.generation);
+      w.energy = Math.min(w.maxEnergy, w.energy + 28);
+      this.applySubspeciesToWisp(w, true);
+      if (w.isRare) rareCount++;
+      this.pulses.push({ x: w.x, y: w.y, radius: 5, maxRadius: 72, alpha: 0.78, color: w.subspeciesRgb });
+      mutatedCount++;
+    }
+
+    const targetsF = pickRandom(this.flora, Math.min(14, this.flora.length));
+    for (const f of targetsF) {
+      const res = this.mutateGenes(f.genes, f.x, f.y, "flora", true);
+      f.genes = res.genes;
+      f.isMutant = true;
+      f.mutationSource = "灵韵进化潮";
+      f.generation = (f.generation || 1) + 1;
+      f.energy = Math.min(f.maxEnergy, f.energy + 24);
+      this.applySubspeciesToFlora(f);
+      mutatedCount++;
+    }
+
+    const targetsS = pickRandom(this.shardwings, Math.min(2, this.shardwings.length));
+    for (const s of targetsS) {
+      const res = this.mutateGenes(s.genes, s.x, s.y, "shardwing", true);
+      s.genes = res.genes;
+      s.isMutant = true;
+      s.mutationSource = "灵韵进化潮";
+      s.generation = (s.generation || 1) + 1;
+      this.maxGeneration = Math.max(this.maxGeneration, s.generation);
+      s.energy = Math.min(s.maxEnergy, s.energy + 25);
+      this.applySubspeciesToShardwing(s, true);
+      if (s.isRare) rareCount++;
+      this.pulses.push({ x: s.x, y: s.y, radius: 6, maxRadius: 82, alpha: 0.8, color: s.subspeciesRgb });
+      mutatedCount++;
+    }
+
+    this.pulses.push({ x: this.width * 0.5, y: this.height * 0.5, radius: 20, maxRadius: Math.min(this.width, this.height) * 0.62, alpha: 0.55, color: "182, 140, 255" });
+    const summary = rareCount > 0
+      ? `灵韵进化潮席卷群岛！催化 ${mutatedCount} 个生命发生跃迁，诞生 ${rareCount} 支稀有异种！`
+      : `灵韵进化潮席卷群岛，催化 ${mutatedCount} 个生灵加速基因突变与亚种分化。`;
+    this.addChronicle(summary, true);
+    this.pendingEvents.push({
+      type: "evolution_bloom",
+      title: "🧬 灵韵进化潮",
+      subtitle: `催化 ${mutatedCount} 个生命体完成突变 · 当前最高 G${this.maxGeneration}`
+    });
+  }
+
   seedInitialLife() {
     for (let i = 0; i < 85; i++) {
       const pt = this.rng.pick(this.landPoints);
       if (pt) this.spawnFlora(pt.x + this.rng.range(-12, 12), pt.y + this.rng.range(-12, 12));
     }
-    for (let i = 0; i < 24; i++) this.spawnWisp(this.rng.range(this.width * 0.15, this.width * 0.85), this.rng.range(this.height * 0.18, this.height * 0.82));
-    for (let i = 0; i < 6; i++) this.spawnShardwing(this.rng.range(this.width * 0.1, this.width * 0.9), this.rng.range(this.height * 0.1, this.height * 0.9));
+    const startingHues = [154, 186, 198, 258, 42, 336];
+    for (let i = 0; i < 24; i++) {
+      const x = this.rng.range(this.width * 0.15, this.width * 0.85);
+      const y = this.rng.range(this.height * 0.18, this.height * 0.82);
+      const baseHue = i < 12 ? startingHues[i % startingHues.length] : (x < this.width * 0.42 ? 162 : (x > this.width * 0.62 ? 254 : 188));
+      const w = this.spawnWisp(x, y, null, { hue: wrapHue(baseHue + this.rng.range(-14, 14)) });
+      if (w) this.discoveredSubspecies.add(w.subspeciesId);
+    }
+    const wingHues = [342, 348, 38, 192, 268, 332];
+    for (let i = 0; i < 6; i++) {
+      const sw = this.spawnShardwing(this.rng.range(this.width * 0.1, this.width * 0.9), this.rng.range(this.height * 0.1, this.height * 0.9), null, { hue: wingHues[i % wingHues.length] });
+      if (sw) this.discoveredSubspecies.add(sw.subspeciesId);
+    }
     const candidates = this.landPoints.filter((p) => p.e >= 0.48 && p.e <= 0.66);
     if (candidates.length > 0) {
       const first = this.rng.pick(candidates);
@@ -266,23 +608,155 @@ class AetherisWorld {
     }
   }
 
-  spawnFlora(x, y) {
+  spawnFlora(x, y, parent = null) {
     if (this.flora.length >= 240) return null;
     const e = this.sampleElevation(x, y); if (e < 0.41 || e > 0.8) return null;
-    const item = { id: this.entityIdCounter++, type: "flora", x, y, energy: this.rng.range(28, 55), maxEnergy: 100, hue: e > 0.61 ? this.rng.range(315, 355) : this.rng.range(145, 185), phase: this.rng.range(0, Math.PI * 2), age: 0 };
+    let genes;
+    let isMutant = false;
+    let mutationSource = null;
+    let generation = 1;
+    let parentName = null;
+    if (parent && parent.genes) {
+      const res = this.mutateGenes(parent.genes, x, y, "flora", false);
+      genes = res.genes;
+      isMutant = res.isMutant;
+      mutationSource = res.mutationSource;
+      generation = (parent.generation || 1) + 1;
+      parentName = parent.name;
+    } else {
+      const nx = x / Math.max(1, this.width);
+      const baseHue = e > 0.72 ? this.rng.range(250, 295) : (e > 0.61 ? this.rng.range(315, 355) : (nx > 0.6 ? this.rng.range(32, 62) : this.rng.range(140, 188)));
+      genes = {
+        hue: wrapHue(baseHue),
+        size: this.rng.range(0.86, 1.18),
+        speed: 1,
+        glow: this.rng.range(0.88, 1.2),
+        efficiency: this.rng.range(0.92, 1.14)
+      };
+    }
+    const item = {
+      id: this.entityIdCounter++,
+      type: "flora",
+      name: `光孢 #${this.floraNameCounter++}`,
+      x, y,
+      energy: this.rng.range(28, 55),
+      maxEnergy: 100,
+      hue: genes.hue,
+      genes,
+      generation,
+      parentName,
+      isMutant,
+      mutationSource,
+      phase: this.rng.range(0, Math.PI * 2),
+      age: 0,
+      state: isMutant ? "异株绽放" : "汲取星光",
+      whisper: this.rng.pick(WHISPERS.flora)
+    };
+    this.applySubspeciesToFlora(item);
+    if (parent && item.isRare) {
+      item.whisper = "星陨与潮汐的微光凝结在花蕊里，令微民收获丰厚。";
+    }
     this.flora.push(item); return item;
   }
 
-  spawnWisp(x, y) {
+  spawnWisp(x, y, parent = null, overrides = null) {
     if (this.wisps.length >= 90) return null;
+    let genes;
+    let isMutant = false;
+    let mutationSource = null;
+    let generation = 1;
+    let parentName = null;
+    if (parent && parent.genes) {
+      const res = this.mutateGenes(parent.genes, x, y, "wisp", false);
+      genes = res.genes;
+      isMutant = res.isMutant;
+      mutationSource = res.mutationSource;
+      generation = (parent.generation || 1) + 1;
+      parentName = parent.name;
+    } else {
+      genes = {
+        hue: overrides && typeof overrides.hue === "number" ? wrapHue(overrides.hue) : this.rng.range(168, 222),
+        size: this.rng.range(0.88, 1.14),
+        speed: this.rng.range(0.9, 1.12),
+        glow: this.rng.range(0.9, 1.18),
+        efficiency: this.rng.range(0.92, 1.12)
+      };
+    }
     const angle = this.rng.range(0, Math.PI * 2);
-    const wisp = { id: this.entityIdCounter++, type: "wisp", name: this.generateName(), x, y, vx: Math.cos(angle) * 26, vy: Math.sin(angle) * 26, energy: this.rng.range(72, 105), maxEnergy: 150, age: 0, phase: this.rng.range(0, Math.PI * 2), hue: this.rng.range(172, 215), state: "巡游觅光", whisper: this.rng.pick(WHISPERS.wisp), trail: [] };
+    const baseSpeed = 26 * genes.speed;
+    const wisp = {
+      id: this.entityIdCounter++,
+      type: "wisp",
+      name: this.generateName(),
+      x, y,
+      vx: Math.cos(angle) * baseSpeed,
+      vy: Math.sin(angle) * baseSpeed,
+      energy: this.rng.range(72, 105),
+      maxEnergy: 150,
+      age: 0,
+      phase: this.rng.range(0, Math.PI * 2),
+      hue: genes.hue,
+      genes,
+      generation,
+      parentName,
+      offspringCount: 0,
+      isMutant,
+      mutationSource,
+      state: "巡游觅光",
+      whisper: isMutant ? `体内涌动着源自${mutationSource || "潮汐"}的全新荧光印记。` : this.rng.pick(WHISPERS.wisp),
+      trail: []
+    };
+    this.maxGeneration = Math.max(this.maxGeneration, generation);
+    this.applySubspeciesToWisp(wisp, !!parent);
     this.wisps.push(wisp); return wisp;
   }
 
-  spawnShardwing(x, y) {
+  spawnShardwing(x, y, parent = null, overrides = null) {
     if (this.shardwings.length >= 26) return null;
-    const sw = { id: this.entityIdCounter++, type: "shardwing", name: this.generateName(), x, y, vx: this.rng.range(-44, 44), vy: this.rng.range(-44, 44), energy: this.rng.range(95, 130), maxEnergy: 190, age: 0, phase: this.rng.range(0, Math.PI * 2), state: "高空巡弋", whisper: this.rng.pick(WHISPERS.shardwing) };
+    let genes;
+    let isMutant = false;
+    let mutationSource = null;
+    let generation = 1;
+    let parentName = null;
+    if (parent && parent.genes) {
+      const res = this.mutateGenes(parent.genes, x, y, "shardwing", false);
+      genes = res.genes;
+      isMutant = res.isMutant;
+      mutationSource = res.mutationSource;
+      generation = (parent.generation || 1) + 1;
+      parentName = parent.name;
+    } else {
+      genes = {
+        hue: overrides && typeof overrides.hue === "number" ? wrapHue(overrides.hue) : this.rng.range(330, 358),
+        size: this.rng.range(0.9, 1.15),
+        speed: this.rng.range(0.9, 1.14),
+        glow: this.rng.range(0.9, 1.16),
+        efficiency: this.rng.range(0.92, 1.12)
+      };
+    }
+    const sw = {
+      id: this.entityIdCounter++,
+      type: "shardwing",
+      name: this.generateName(),
+      x, y,
+      vx: this.rng.range(-44, 44) * genes.speed,
+      vy: this.rng.range(-44, 44) * genes.speed,
+      energy: this.rng.range(95, 130),
+      maxEnergy: 190,
+      age: 0,
+      phase: this.rng.range(0, Math.PI * 2),
+      hue: genes.hue,
+      genes,
+      generation,
+      parentName,
+      offspringCount: 0,
+      isMutant,
+      mutationSource,
+      state: "高空巡弋",
+      whisper: isMutant ? `羽翼上的晶脉在${mutationSource || "高空"}中折射出新的色泽。` : this.rng.pick(WHISPERS.shardwing)
+    };
+    this.maxGeneration = Math.max(this.maxGeneration, generation);
+    this.applySubspeciesToShardwing(sw, !!parent);
     this.shardwings.push(sw); return sw;
   }
 
@@ -512,10 +986,37 @@ class AetherisWorld {
 
   triggerTidePulse(x, y) {
     this.pulses.push({ x, y, radius: 8, maxRadius: 230, alpha: 1, color: "92, 225, 230" });
-    for (const f of this.flora) { if (Math.hypot(f.x - x, f.y - y) < 200) f.energy = Math.min(f.maxEnergy, f.energy + 30); }
+    let mutated = 0;
+    for (const f of this.flora) {
+      if (Math.hypot(f.x - x, f.y - y) < 200) {
+        f.energy = Math.min(f.maxEnergy, f.energy + 30);
+        if (mutated < 4 && f.genes && this.rng.next() < 0.14) {
+          const res = this.mutateGenes(f.genes, f.x, f.y, "flora", true);
+          f.genes = res.genes;
+          f.isMutant = true;
+          f.mutationSource = "星潮脉动";
+          f.generation = (f.generation || 1) + 1;
+          this.applySubspeciesToFlora(f);
+          mutated++;
+        }
+      }
+    }
     for (const w of this.wisps) {
-      const d = Math.hypot(w.x - x, w.y - y); if (d < 200 && d > 1) {
-        w.energy = Math.min(w.maxEnergy, w.energy + 22); w.vx += ((w.x - x) / d) * 38; w.vy += ((w.y - y) / d) * 38;
+      const d = Math.hypot(w.x - x, w.y - y);
+      if (d < 200 && d > 1) {
+        w.energy = Math.min(w.maxEnergy, w.energy + 22);
+        w.vx += ((w.x - x) / d) * 38;
+        w.vy += ((w.y - y) / d) * 38;
+        if (mutated < 6 && w.genes && this.rng.next() < 0.2) {
+          const res = this.mutateGenes(w.genes, w.x, w.y, "wisp", true);
+          w.genes = res.genes;
+          w.isMutant = true;
+          w.mutationSource = "星潮脉动";
+          w.generation = (w.generation || 1) + 1;
+          this.maxGeneration = Math.max(this.maxGeneration, w.generation);
+          this.applySubspeciesToWisp(w, true);
+          mutated++;
+        }
       }
     }
     let resonated = 0;
@@ -544,6 +1045,8 @@ class AetherisWorld {
       this.addChronicle(`星潮脉动叩响了${this.sampleBiome(x, y)}附近的远古方尖碑。`);
     } else if (boostedShips > 0) {
       this.addChronicle(`星潮脉动化作顺风灵潮，推动 ${boostedShips} 艘光帆飞艇破云疾驰！`);
+    } else if (mutated > 0) {
+      this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，引发 ${mutated} 处灵韵突变。`);
     } else {
       this.addChronicle(`星潮脉动激荡于${this.sampleBiome(x, y)}，灵能涟漪扩散四方。`);
     }
@@ -582,6 +1085,13 @@ class AetherisWorld {
     scan(this.whales, 28); scan(this.skyships, 16); scan(this.obelisks, 14);
     scan(this.settlements, 10); scan(this.starCrystals, 8); scan(this.kin);
     scan(this.shardwings); scan(this.wisps);
+    if (!best) {
+      let floraDist = Math.min(20, maxDist);
+      for (const f of this.flora) {
+        const d = Math.hypot(f.x - x, f.y - y);
+        if (d < floraDist) { floraDist = d; best = f; }
+      }
+    }
     return best;
   }
 
@@ -794,33 +1304,51 @@ class AetherisWorld {
       for (const z of this.rainZones) {
         if (Math.hypot(f.x - z.x, f.y - z.y) < z.radius) { rainBoost = 16; break; }
       }
-      f.energy = Math.min(f.maxEnergy, f.energy + (2.4 + daylight * 4.5 + rainBoost + eclipseBloom) * dt * seasonBuff);
-      if (f.energy > 86 && this.flora.length < 220 && Math.random() < dt * 0.05) {
+      const eff = f.genes ? f.genes.efficiency : 1;
+      f.energy = Math.min(f.maxEnergy, f.energy + (2.4 + daylight * 4.5 + rainBoost + eclipseBloom) * dt * seasonBuff * eff);
+      if (f.energy > 86 && this.flora.length < 220 && Math.random() < dt * 0.055) {
         const a = Math.random() * Math.PI * 2, r = this.rng.range(14, 34);
-        if (this.spawnFlora(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r)) f.energy -= 32;
+        if (this.spawnFlora(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, f)) f.energy -= 32;
       }
-      if (f.energy <= 0) this.flora.splice(i, 1);
+      if (f.energy <= 0) {
+        if (this.selectedEntity === f) this.selectedEntity = null;
+        this.flora.splice(i, 1);
+      }
     }
   }
 
   updateWisps(dt) {
     for (let i = this.wisps.length - 1; i >= 0; i--) {
       const w = this.wisps[i]; w.age += dt; w.energy -= 2.0 * dt;
-      let ax = Math.cos(this.elapsed * 0.7 + w.phase) * 10, ay = Math.sin(this.elapsed * 0.8 + w.phase) * 10;
+      const spd = w.genes ? w.genes.speed : 1;
+      const eff = w.genes ? w.genes.efficiency : 1;
+      let ax = Math.cos(this.elapsed * 0.7 + w.phase) * 10 * spd, ay = Math.sin(this.elapsed * 0.8 + w.phase) * 10 * spd;
       w.state = "随潮漂游";
       let nearestFlora = null, floraDist = 175;
       for (const f of this.flora) { const d = Math.hypot(f.x - w.x, f.y - w.y); if (d < floraDist) { floraDist = d; nearestFlora = f; } }
       if (nearestFlora) {
-        const d = Math.max(1, floraDist); ax += ((nearestFlora.x - w.x) / d) * 58; ay += ((nearestFlora.y - w.y) / d) * 58; w.state = "采撷光孢";
-        if (d < 14) { const bite = Math.min(nearestFlora.energy, 38 * dt); nearestFlora.energy -= bite; w.energy = Math.min(w.maxEnergy, w.energy + bite * 1.35); }
+        const d = Math.max(1, floraDist);
+        ax += ((nearestFlora.x - w.x) / d) * 58 * spd;
+        ay += ((nearestFlora.y - w.y) / d) * 58 * spd;
+        w.state = "采撷光孢";
+        if (d < 14) {
+          const bite = Math.min(nearestFlora.energy, 38 * dt);
+          nearestFlora.energy -= bite;
+          const floraBonus = nearestFlora.genes ? nearestFlora.genes.efficiency : 1;
+          w.energy = Math.min(w.maxEnergy, w.energy + bite * 1.35 * eff * (0.85 + floraBonus * 0.15));
+        }
       }
       if (w.x < 40) ax += 45; else if (w.x > this.width - 40) ax -= 45;
       if (w.y < 40) ay += 45; else if (w.y > this.height - 40) ay -= 45;
       w.vx = (w.vx + ax * dt) * 0.98; w.vy = (w.vy + ay * dt) * 0.98;
       w.x = Math.max(10, Math.min(this.width - 10, w.x + w.vx * dt));
       w.y = Math.max(10, Math.min(this.height - 10, w.y + w.vy * dt));
-      w.trail.push({ x: w.x, y: w.y }); if (w.trail.length > 8) w.trail.shift();
-      if (w.energy > 134 && this.wisps.length < 72) { w.energy -= 56; this.spawnWisp(w.x, w.y); }
+      w.trail.push({ x: w.x, y: w.y }); if (w.trail.length > (w.isRare ? 12 : 9)) w.trail.shift();
+      if (w.energy > 130 && this.wisps.length < 76) {
+        w.energy -= 52;
+        w.offspringCount = (w.offspringCount || 0) + 1;
+        this.spawnWisp(w.x + this.rng.range(-8, 8), w.y + this.rng.range(-8, 8), w);
+      }
       if (w.energy <= 0 || w.age > 260) {
         if (this.selectedEntity === w) this.selectedEntity = null;
         this.wisps.splice(i, 1);
@@ -831,19 +1359,30 @@ class AetherisWorld {
   updateShardwings(dt) {
     for (let i = this.shardwings.length - 1; i >= 0; i--) {
       const s = this.shardwings[i]; s.age += dt; s.energy -= 3.1 * dt;
+      const spd = s.genes ? s.genes.speed : 1;
+      const eff = s.genes ? s.genes.efficiency : 1;
       s.state = "高空巡弋";
-      let ax = Math.cos(this.elapsed * 0.55 + s.phase) * 28, ay = Math.sin(this.elapsed * 0.65 + s.phase) * 28;
+      let ax = Math.cos(this.elapsed * 0.55 + s.phase) * 28 * spd, ay = Math.sin(this.elapsed * 0.65 + s.phase) * 28 * spd;
       if (s.energy < 145) {
         let prey = null, preyDist = 230;
         for (const w of this.wisps) { const d = Math.hypot(w.x - s.x, w.y - s.y); if (d < preyDist) { preyDist = d; prey = w; } }
         if (prey) {
-          const d = Math.max(1, preyDist); ax += ((prey.x - s.x) / d) * 125; ay += ((prey.y - s.y) / d) * 125; s.state = "俯冲狩猎";
+          const d = Math.max(1, preyDist);
+          ax += ((prey.x - s.x) / d) * 125 * spd;
+          ay += ((prey.y - s.y) / d) * 125 * spd;
+          s.state = "俯冲狩猎";
           if (d < 13) {
             if (this.selectedEntity === prey) this.selectedEntity = null;
-            this.wisps.splice(this.wisps.indexOf(prey), 1);
-            s.energy = Math.min(s.maxEnergy, s.energy + 62);
+            const preyIdx = this.wisps.indexOf(prey);
+            if (preyIdx !== -1) this.wisps.splice(preyIdx, 1);
+            s.energy = Math.min(s.maxEnergy, s.energy + 62 * eff);
           }
         }
+      }
+      if (s.energy > 158 && this.shardwings.length < 18) {
+        s.energy -= 64;
+        s.offspringCount = (s.offspringCount || 0) + 1;
+        this.spawnShardwing(s.x + this.rng.range(-10, 10), s.y + this.rng.range(-10, 10), s);
       }
       if (s.x < 45) ax += 60; else if (s.x > this.width - 45) ax -= 60;
       if (s.y < 45) ay += 60; else if (s.y > this.height - 45) ay -= 60;
@@ -909,7 +1448,18 @@ class AetherisWorld {
         } else {
           let bestFlora = null, bestDist = 145;
           for (const f of this.flora) { const d = Math.hypot(f.x - k.x, f.y - k.y); if (d < bestDist) { bestDist = d; bestFlora = f; } }
-          if (bestFlora) { tx = bestFlora.x; ty = bestFlora.y; k.state = "采集光晶"; if (bestDist < 13) { const take = Math.min(16 * dt, bestFlora.energy - 8); if (take > 0) { bestFlora.energy -= take; k.carrying += take; } } }
+          if (bestFlora) {
+            tx = bestFlora.x; ty = bestFlora.y;
+            k.state = bestFlora.isRare ? "采撷异株" : "采集光晶";
+            if (bestDist < 13) {
+              const take = Math.min(16 * dt, bestFlora.energy - 8);
+              if (take > 0) {
+                bestFlora.energy -= take;
+                const yieldMul = bestFlora.genes ? bestFlora.genes.efficiency : 1;
+                k.carrying += take * (bestFlora.isRare ? yieldMul * 1.35 : yieldMul);
+              }
+            }
+          }
           else { k.state = "巡守聚落"; }
         }
       }

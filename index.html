@@ -18,8 +18,8 @@
           <div>
             <div class="brand-title" id="world-title">汐光浮界 · Aetheris</div>
             <div class="brand-meta">
-              <span class="era-badge" id="era-badge">v1.3.0 · 第 3 纪元</span>
-              <span id="era-name-text">星帆云航 · 浮空商路</span>
+              <span class="era-badge" id="era-badge">v1.4.0 · 第 4 纪元</span>
+              <span id="era-name-text">灵韵衍变 · 万象亚种</span>
             </div>
           </div>
         </div>
@@ -43,6 +43,7 @@
         <button class="btn" data-speed="4">4x</button>
         <button class="btn" id="btn-dispatch-ship" title="派遣光帆飞艇、拓荒星帆或唤起顺风灵潮">⛵ 启航</button>
         <button class="btn" id="btn-phenomenon" title="呼唤流星雨或双星日食奇观">🌠 天象</button>
+        <button class="btn" id="btn-evolve-bloom" title="释放灵韵进化潮，催化生灵基因突变与新亚种诞生">🧬 催化</button>
         <button class="btn" id="btn-audio">🔇 灵籁静音</button>
         <button class="btn" id="btn-evolutions">📜 演化史</button>
         <button class="btn" id="btn-reseed" title="生成新的浮空群岛地貌">🎲 重塑群岛</button>
@@ -60,10 +61,18 @@
         <div>
           <div class="section-title">
             <span>生态脉搏</span>
-            <span style="font-size:10.5px;color:var(--text-muted)">实时种群曲线</span>
+            <span style="font-size:10.5px;color:var(--text-muted)">实时种群与遗传图谱</span>
           </div>
           <div class="sparkline-box">
             <canvas id="sparkline-canvas" width="260" height="76"></canvas>
+            <div class="gene-hud" id="gene-hud">
+              <div class="gene-hud-meta">
+                <span>最高世代 <strong id="stat-max-gen">G1</strong></span>
+                <span>累计突变 <strong id="stat-mutations">0</strong></span>
+              </div>
+              <div class="subspecies-bar" id="subspecies-bar"></div>
+              <div class="subspecies-chips" id="subspecies-chips"></div>
+            </div>
           </div>
         </div>
 
@@ -73,7 +82,7 @@
             <span style="font-size:10.5px;color:var(--text-muted)">点选任意生灵、飞艇或城邦</span>
           </div>
           <div class="inspector-card" id="inspector-content">
-            <div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。点击顶部「⛵ 启航」可增派商艇或唤起顺风灵潮。</div>
+            <div style="color:var(--text-muted)">点击世界中的汐灵、晶翼、光孢异株、光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、微民或聚落，可检视基因性状与家谱世代。点击顶部「🧬 催化」可唤起灵韵进化潮。</div>
           </div>
         </div>
 
