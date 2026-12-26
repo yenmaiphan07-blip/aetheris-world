@@ -1,11 +1,11 @@
-// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 3 纪元 · 星帆云航 · 浮空商路）
+// 《汐光浮界 · Aetheris》交互主控与 HUD 渲染逻辑（第 4 纪元 · 星灯万邦 · 文化祭典）
 
 (function () {
   const cfg = window.AETHERIS_CONFIG || {
     worldName: "汐光浮界 · Aetheris",
-    version: "1.3.0",
-    eraNumber: 3,
-    eraName: "星帆云航 · 浮空商路",
+    version: "1.4.0",
+    eraNumber: 4,
+    eraName: "星灯万邦 · 文化祭典",
     seed: 20261221,
     activeLaws: [],
     evolutions: []
@@ -62,7 +62,7 @@
   // 填充顶部世界元信息
   setText("world-title", cfg.worldName || "汐光浮界 · Aetheris");
   setText("era-badge", `v${cfg.version} · 第 ${cfg.eraNumber} 纪元`);
-  setText("era-name-text", cfg.eraName || "星帆云航 · 浮空商路");
+  setText("era-name-text", cfg.eraName || "星灯万邦 · 文化祭典");
 
   // 渲染演化史弹窗内容
   function renderEvolutionModal() {
@@ -274,6 +274,16 @@
     });
   }
 
+  // 召集跨岛光灯节 / 齐放祈愿灯潮
+  const festivalBtn = byId("btn-festival");
+  if (festivalBtn) {
+    festivalBtn.addEventListener("click", () => {
+      world.triggerFestival(true);
+      processPendingEvents();
+      updateHUD();
+    });
+  }
+
   // 天象奇观触发按钮（流星雨 / 双星日食交替召唤）
   const phenomenonBtn = byId("btn-phenomenon");
   if (phenomenonBtn) {
@@ -369,7 +379,7 @@
     if (!box) return;
     const ent = world.selectedEntity;
     if (!ent) {
-      box.innerHTML = `<div style="color:var(--text-muted)">点击世界中的光帆飞艇、远古方尖碑、星陨晶簇、沧溟鲸灵、汐灵、晶翼掠影、微民或聚落。点击顶部「⛵ 启航」可增派商艇或唤起顺风灵潮。</div>`;
+      box.innerHTML = `<div style="color:var(--text-muted)">点击聚落可查看其文化派系、岛屿特产与星盟邦交。点击顶部「🏮 祭典」可召集跨岛光灯节，「⛵ 启航」可增派光帆商艇或唤起顺风灵潮。</div>`;
       return;
     }
 
@@ -425,6 +435,10 @@
         ? `${fromCity ? fromCity.baseName : "主港"} → 未知浮屿`
         : `${fromCity ? fromCity.baseName : "浮港"} → ${toCity ? toCity.baseName : "彼岸"}`;
       statusLine = `状态：${ent.state || "跨海巡航"} · 航线：${routeText}`;
+    } else if (ent.type === "kin") {
+      const home = world.settlements.find((s) => s.id === ent.homeId);
+      const factionTag = home && home.cultureLabel ? `${home.cultureLabel} · ` : "";
+      statusLine = `${factionTag}行为：${ent.state || "采集光晶"} · 地貌：${biome}`;
     } else {
       statusLine = `行为：${ent.state || "深海巡游"} · 地貌：${biome}`;
     }
@@ -433,10 +447,37 @@
     if (ent.type === "obelisk" && ent.blessing) {
       extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.blessing.color};color:${ent.blessing.color}">✦ 赐福：${ent.blessing.label} · ${ent.blessing.desc}</div>`;
     } else if (ent.type === "skyship") {
-      const c = ent.starBonus ? "#ffe58c" : (ent.color || "#ffcf7c");
-      extraChipHtml = `<div class="blessing-chip" style="border-color:${c};color:${c}">⛵ 货舱：【${ent.cargoName}】· 价值 +${ent.cargoValue} 光晶${ent.starBonus ? "（星陨双倍）" : ""}</div>`;
-    } else if (ent.type === "settlement" && ent.emblemLabel) {
-      extraChipHtml = `<div class="blessing-chip" style="border-color:${ent.emblemColor};color:${ent.emblemColor}">⚑ ${ent.emblemLabel} · 航运进账 +${ent.tradeProfit || 0} 光晶</div>`;
+      const c = ent.starBonus ? "#ffe58c" : (ent.festiveCargo ? "#ff9f7f" : (ent.color || "#ffcf7c"));
+      const route = ent.routeId ? (world.tradeRoutes || []).find((r) => r.id === ent.routeId) : null;
+      const bond = route && world.getBondLevel ? world.getBondLevel(route.affinity || 0) : null;
+      const tags = [];
+      if (ent.starBonus) tags.push("星陨双倍");
+      if (ent.festiveCargo) tags.push("祭典礼盒");
+      const tagText = tags.length > 0 ? `（${tags.join(" · ")}）` : "";
+      extraChipHtml = `<div class="blessing-chip" style="border-color:${c};color:${c}">⛵ 货舱：【${ent.cargoName}】· 价值 +${ent.cargoValue} 光晶${tagText}</div>`;
+      if (route && bond) {
+        extraChipHtml += `<div class="faction-perk">航线邦交：<span style="color:${bond.color}">【${bond.label}】</span> ${Math.round(route.affinity || 0)}%</div>`;
+      }
+    } else if (ent.type === "settlement") {
+      if (ent.emblemLabel) {
+        extraChipHtml += `<div class="blessing-chip" style="border-color:${ent.emblemColor};color:${ent.emblemColor}">⚑ ${ent.emblemLabel} · 航运进账 +${ent.tradeProfit || 0} 光晶</div>`;
+      }
+      if (ent.cultureLabel) {
+        const cultColor = ent.cultureColor || "#b68cff";
+        extraChipHtml += `<div class="blessing-chip" style="border-color:${cultColor};color:${cultColor};margin-left:4px">${ent.cultureGlyph || "✦"} ${ent.cultureLabel} · 特产【${ent.specialtyName || "光晶"}】</div>`;
+        extraChipHtml += `<div class="faction-perk">派系特质：${ent.culturePerk || "聚落自治"}${ent.lastImported ? ` · 近来输入【${ent.lastImported}】` : ""}</div>`;
+      }
+      const connected = (world.tradeRoutes || []).filter((r) => r.fromId === ent.id || r.toId === ent.id);
+      if (connected.length > 0) {
+        const rows = connected.map((r) => {
+          const otherId = r.fromId === ent.id ? r.toId : r.fromId;
+          const other = world.settlements.find((s) => s.id === otherId);
+          const aff = Math.round(r.affinity || 0);
+          const bond = world.getBondLevel ? world.getBondLevel(aff) : { label: "初交", color: "#9ab3d1" };
+          return `<div class="bond-row"><div class="bond-row-head"><span>⇄ ${other ? other.baseName : "彼岸"}</span><span style="color:${bond.color}">【${bond.label}】${aff}%</span></div><div class="bond-bar-track"><div class="bond-bar-fill" style="width:${Math.min(100, aff)}%;background:${bond.color}"></div></div></div>`;
+        }).join("");
+        extraChipHtml += `<div class="bond-list">${rows}</div>`;
+      }
     }
 
     const barStyle =
@@ -489,6 +530,15 @@
         showEventToast(evt.title, evt.subtitle);
       } else if (evt.type === "skyship_trade") {
         audio.playTradeBell();
+      } else if (evt.type === "festival_start") {
+        audio.playFestivalStart();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "festival_wave") {
+        audio.playFestivalWave();
+        showEventToast(evt.title, evt.subtitle);
+      } else if (evt.type === "bond_upgraded") {
+        audio.playBondUp();
+        showEventToast(evt.title, evt.subtitle);
       }
     }
   }
@@ -505,12 +555,14 @@
       { key: "wisps", color: "#5ce1e6", max: 90 },
       { key: "shardwings", color: "#ff6e9c", max: 26 },
       { key: "kin", color: "#ffbe6b", max: 64 },
-      { key: "ships", color: "#ffe58c", max: 10 }
+      { key: "ships", color: "#ffe58c", max: 10 },
+      { key: "bonds", color: "#ff9f7f", max: 100, dashed: true }
     ];
 
     for (const s of series) {
       sparkCtx.strokeStyle = s.color;
-      sparkCtx.lineWidth = s.key === "ships" ? 1.25 : 1.6;
+      sparkCtx.lineWidth = s.dashed ? 1.2 : (s.key === "ships" ? 1.25 : 1.6);
+      sparkCtx.setLineDash(s.dashed ? [3, 3] : []);
       sparkCtx.beginPath();
       world.history.forEach((pt, idx) => {
         const x = (idx / Math.max(1, world.history.length - 1)) * (w - 8) + 4;
@@ -520,6 +572,7 @@
       });
       sparkCtx.stroke();
     }
+    sparkCtx.setLineDash([]);
   }
 
   let uiTimer = 0;
@@ -537,6 +590,15 @@
     const awakeOb = (world.obelisks || []).filter((o) => o.awake).length;
     setText("stat-obelisk", `${awakeOb}/${totalOb}`);
     setText("stat-ship", `${(world.skyships || []).length} (${(world.tradeRoutes || []).length}线)`);
+    const totalRoutes = (world.tradeRoutes || []).length;
+    const alliedRoutes = world.getAlliedRouteCount ? world.getAlliedRouteCount() : 0;
+    setText("stat-bond", world.festival ? `祭典 · ${alliedRoutes}/${totalRoutes}` : `${alliedRoutes}/${totalRoutes}`);
+    const festBtnEl = byId("btn-festival");
+    if (festBtnEl) {
+      const live = Boolean(world.festival);
+      festBtnEl.classList.toggle("festival-live", live);
+      festBtnEl.textContent = live ? "🏮 放灯" : "🏮 祭典";
+    }
 
     updateInspectorUI();
     drawSparklines();

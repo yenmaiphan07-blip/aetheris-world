@@ -148,6 +148,38 @@ class AetherAudio {
       setTimeout(() => this.playNote(freq, 0.075 - idx * 0.01, 1.9), idx * 100);
     });
   }
+
+  playFestivalStart() {
+    if (!this.ctx || !this.enabled) return;
+    // 五声宫商角徵羽庆典琶音（D4 → F#4 → A4 → B4 → D5 → E5 → F#5）
+    const notes = [293.66, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.082 - idx * 0.005, 2.4);
+      }, idx * 105);
+    });
+    this.playNote(146.83, 0.09, 3.8);
+  }
+
+  playFestivalWave() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.055 - idx * 0.006, 1.7);
+      }, idx * 75);
+    });
+  }
+
+  playBondUp() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastBondBellTime && now - this.lastBondBellTime < 1.0) return;
+    this.lastBondBellTime = now;
+    this.playNote(440.0, 0.085, 2.6);
+    setTimeout(() => this.playNote(659.25, 0.075, 2.8), 110);
+    setTimeout(() => this.playNote(880.0, 0.06, 3.0), 230);
+  }
 }
 
 window.AetherAudio = AetherAudio;
