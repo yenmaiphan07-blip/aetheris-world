@@ -187,6 +187,13 @@ html, body {
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
 .dot.ship { background: #ffd47a; box-shadow: 0 0 8px #ffd47a; border-radius: 2px 6px 6px 2px; width: 10px; height: 7px; }
+.dot.lantern { background: #ff9e64; box-shadow: 0 0 9px #ffbe6b; border-radius: 4px; width: 7px; height: 9px; }
+
+#btn-festival.active {
+  background: linear-gradient(135deg, rgba(255, 168, 92, 0.34), rgba(255, 110, 156, 0.24));
+  border-color: #ffbe6b;
+  box-shadow: 0 0 16px rgba(255, 176, 98, 0.35);
+}
 
 .controls-group {
   display: flex;
@@ -594,6 +601,29 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
+}
+
+.diplo-list {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.diplo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+}
+
+.diplo-tag {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 900px) {
