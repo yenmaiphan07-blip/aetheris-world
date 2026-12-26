@@ -18,8 +18,8 @@
           <div>
             <div class="brand-title" id="world-title">汐光浮界 · Aetheris</div>
             <div class="brand-meta">
-              <span class="era-badge" id="era-badge">v1.4.0 · 第 4 纪元</span>
-              <span id="era-name-text">灵灯盛典 · 群岛邦交</span>
+              <span class="era-badge" id="era-badge">v1.5.0 · 第 5 纪元</span>
+              <span id="era-name-text">星轨灵裔 · 万象合流</span>
             </div>
           </div>
         </div>
@@ -34,6 +34,7 @@
           <span class="stat-pill"><i class="dot obelisk"></i>遗迹 <strong id="stat-obelisk">0/0</strong></span>
           <span class="stat-pill"><i class="dot ship"></i>飞艇 <strong id="stat-ship">0</strong></span>
           <span class="stat-pill"><i class="dot lantern"></i>邦交 <strong id="stat-diplomacy">初识</strong></span>
+          <span class="stat-pill"><i class="dot evo"></i>演异 <strong id="stat-evo">G1 · 0系</strong></span>
         </div>
       </div>
 
@@ -44,6 +45,7 @@
         <button class="btn" data-speed="4">4x</button>
         <button class="btn" id="btn-dispatch-ship" title="派遣光帆飞艇、拓荒星帆或唤起顺风灵潮">⛵ 启航</button>
         <button class="btn" id="btn-festival" title="举办跨岛光灯节，放飞流光灯河并增进城邦邦交">🏮 祭典</button>
+        <button class="btn" id="btn-mutate" title="降下基因潮汐，催生光孢与汐灵的跃迁亚种">🧬 演异</button>
         <button class="btn" id="btn-phenomenon" title="呼唤流星雨或双星日食奇观">🌠 天象</button>
         <button class="btn" id="btn-starchart" title="切换苍穹星图显示模式（随夜显 / 常显 / 隐藏）并激起星轨共鸣">🧭 星图</button>
         <button class="btn" id="btn-audio">🔇 灵籁静音</button>
@@ -76,8 +78,16 @@
             <span style="font-size:10.5px;color:var(--text-muted)">点选任意生灵、飞艇或城邦</span>
           </div>
           <div class="inspector-card" id="inspector-content">
-            <div style="color:var(--text-muted)">点击世界中的聚落（查看文化学派、特产手工艺与邦交）、光帆飞艇、远古方尖碑、星陨晶簇或生灵。点击顶部「🏮 祭典」可共启跨岛光灯节！</div>
+            <div style="color:var(--text-muted)">点击世界中的聚落（学派、特产与邦交）、光孢与汐灵（基因与亚种谱系）、远古方尖碑（守望星宿）或光帆飞艇。顶部可随时触发「🏮 祭典」「🧬 演异」「🧭 星图」。</div>
           </div>
+        </div>
+
+        <div>
+          <div class="section-title">
+            <span>亚种谱系</span>
+            <span style="font-size:10.5px;color:var(--text-muted)">点选追踪灵裔</span>
+          </div>
+          <div class="species-grid" id="species-list"></div>
         </div>
 
         <div>

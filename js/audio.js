@@ -193,6 +193,26 @@ class AetherAudio {
       setTimeout(() => this.playNote(freq, 0.095 - idx * 0.008, 3.6), idx * 145);
     });
   }
+
+  playMutationChime() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastMutationTime && now - this.lastMutationTime < 1.1) return;
+    this.lastMutationTime = now;
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => this.playNote(freq, 0.055 - idx * 0.008, 1.4), idx * 75);
+    });
+  }
+
+  playEvolutionWave() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(293.66, 0.11, 3.4);
+    this.playNote(440.0, 0.085, 3.0);
+    setTimeout(() => this.playNote(587.33, 0.075, 2.8), 90);
+    setTimeout(() => this.playNote(739.99, 0.06, 2.6), 190);
+    setTimeout(() => this.playNote(880.0, 0.048, 2.4), 300);
+  }
 }
 
 window.AetherAudio = AetherAudio;
