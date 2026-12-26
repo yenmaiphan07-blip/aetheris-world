@@ -596,6 +596,49 @@ html, body {
   color: var(--text-primary);
 }
 
+.star-coord-meta {
+  font-size: 10.5px;
+  color: #ffe49c;
+  opacity: 0.88;
+  margin-top: 4px;
+  letter-spacing: 0.3px;
+}
+
+.obelisk-link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.obelisk-link-chip {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(154, 198, 255, 0.22);
+  background: rgba(120, 175, 255, 0.08);
+  color: var(--text-secondary);
+}
+
+.obelisk-link-chip.charging {
+  border-color: rgba(92, 225, 230, 0.42);
+  background: rgba(92, 225, 230, 0.12);
+  color: #aef4f8;
+}
+
+.obelisk-link-chip.active {
+  border-color: rgba(255, 226, 138, 0.58);
+  background: rgba(255, 214, 120, 0.15);
+  color: #ffe9a8;
+}
+
+#btn-starchart.active {
+  background: linear-gradient(135deg, rgba(255, 218, 128, 0.24), rgba(92, 225, 230, 0.22));
+  border-color: rgba(255, 224, 140, 0.68);
+  color: #fff8de;
+  box-shadow: 0 0 14px rgba(255, 214, 120, 0.24);
+}
+
 @media (max-width: 900px) {
   .side-panel {
     display: none;
