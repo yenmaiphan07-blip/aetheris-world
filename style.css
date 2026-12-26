@@ -186,6 +186,7 @@ html, body {
 .dot.kin { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
 .dot.whale { background: var(--accent-violet); box-shadow: 0 0 8px var(--accent-violet); }
 .dot.obelisk { background: #ffe49c; box-shadow: 0 0 8px #ffe49c; border-radius: 2px; transform: rotate(45deg); }
+.dot.starline { background: #fff0b8; box-shadow: 0 0 8px #ffd778; border-radius: 1px; width: 9px; height: 3px; }
 .dot.ship { background: #ffd47a; box-shadow: 0 0 8px #ffd47a; border-radius: 2px 6px 6px 2px; width: 10px; height: 7px; }
 
 .controls-group {
@@ -224,6 +225,13 @@ html, body {
   border-color: var(--accent-cyan);
   color: #ffffff;
   box-shadow: 0 0 14px rgba(92, 225, 230, 0.25);
+}
+
+.btn.festival-active {
+  background: linear-gradient(135deg, rgba(255, 198, 108, 0.34), rgba(255, 128, 160, 0.26));
+  border-color: #ffd47a;
+  color: #fff6dc;
+  box-shadow: 0 0 16px rgba(255, 200, 112, 0.4);
 }
 
 .btn-zen-float {
@@ -594,6 +602,32 @@ html, body {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-primary);
+}
+
+.diplomacy-list {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.diplomacy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(150, 210, 255, 0.12);
+  border-radius: 7px;
+  padding: 3px 7px;
+}
+
+.diplomacy-tier {
+  color: var(--accent-amber);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 @media (max-width: 900px) {

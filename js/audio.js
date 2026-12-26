@@ -33,12 +33,15 @@ class AetherAudio {
     return this.enabled;
   }
 
-  updateAtmosphere(daylight, rainIntensity = 0) {
+  updateAtmosphere(daylight, rainIntensity = 0, festivalFactor = 0) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
-    if (now - this.lastChimeTime > 3.0 && Math.random() < 0.012 + rainIntensity * 0.01) {
+    const minGap = festivalFactor > 0.25 ? 1.8 : 3.0;
+    const prob = 0.012 + rainIntensity * 0.01 + festivalFactor * 0.018;
+    if (now - this.lastChimeTime > minGap && Math.random() < prob) {
       const freq = this.scale[Math.floor(Math.random() * this.scale.length)];
-      this.playNote(freq * (daylight > 0.45 ? 1 : 0.5), 0.07, 2.2);
+      const octave = festivalFactor > 0.25 ? 2 : (daylight > 0.45 ? 1 : 0.5);
+      this.playNote(freq * octave, festivalFactor > 0.25 ? 0.055 : 0.07, 2.2);
       this.lastChimeTime = now;
     }
     if (now - this.lastWhaleTime > 12.0 && Math.random() < 0.004) {
@@ -147,6 +150,44 @@ class AetherAudio {
     notes.forEach((freq, idx) => {
       setTimeout(() => this.playNote(freq, 0.075 - idx * 0.01, 1.9), idx * 100);
     });
+  }
+
+  playFestivalChime() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66];
+    this.playNote(293.66, 0.085, 4.4);
+    notes.forEach((freq, idx) => {
+      setTimeout(() => {
+        this.playNote(freq, 0.07 - idx * 0.006, 2.8);
+      }, idx * 115);
+    });
+  }
+
+  playConstellationHarmonic(isComplete = false) {
+    if (!this.ctx || !this.enabled) return;
+    if (isComplete) {
+      this.playNote(146.83, 0.11, 5.4);
+      this.playNote(293.66, 0.09, 5.0);
+      const notes = [587.33, 739.99, 880.0, 1174.66, 1318.51];
+      notes.forEach((freq, idx) => {
+        setTimeout(() => {
+          this.playNote(freq, 0.085 - idx * 0.008, 3.8);
+        }, idx * 130);
+      });
+    } else {
+      this.playNote(587.33, 0.075, 2.8);
+      setTimeout(() => this.playNote(880.0, 0.065, 3.0), 110);
+      setTimeout(() => this.playNote(1174.66, 0.045, 3.2), 230);
+    }
+  }
+
+  playDiplomacyChime() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastDiplomacyTime && now - this.lastDiplomacyTime < 2.0) return;
+    this.lastDiplomacyTime = now;
+    this.playNote(493.88, 0.06, 1.8);
+    setTimeout(() => this.playNote(739.99, 0.055, 2.2), 140);
   }
 }
 
