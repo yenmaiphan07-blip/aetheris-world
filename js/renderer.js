@@ -1,4 +1,4 @@
-// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 4 纪元 · 灵灯盛典 · 群岛邦交）
+// 《汐光浮界 · Aetheris》高清 Canvas 渲染引擎（第 5 纪元 · 星轨灵裔 · 万象合流）
 
 class AetherisRenderer {
   constructor(canvas, world) {
@@ -151,13 +151,15 @@ class AetherisRenderer {
       : `rgba(4, 10, 26, ${nightAlpha.toFixed(3)})`;
     ctx.fillRect(0, 0, w, h);
 
-    // 极光缎带、星空与深海巨兽
+    // 极光缎带、星空、双星天象仪与深海巨兽
     this.drawAurora(ctx, w, h, auroraStrength, elapsed);
     this.drawStars(ctx, daylight, elapsed, eclipse);
+    this.drawCelestialOrrery(ctx, w, h, daylight, elapsed, eclipse);
     this.drawWhales(ctx, elapsed);
     this.drawFlora(ctx, daylight, elapsed, eclipse);
     this.drawStarCrystals(ctx, elapsed);
     this.drawTradeRoutes(ctx, daylight, elapsed, eclipse, fest);
+    this.drawConstellationLines(ctx, daylight, elapsed, eclipse);
     this.drawFestivalLanterns(ctx, elapsed);
     this.drawObelisks(ctx, daylight, elapsed, eclipse);
     this.drawSettlements(ctx, daylight, elapsed, fest);
@@ -168,6 +170,7 @@ class AetherisRenderer {
     this.drawSkyships(ctx, daylight, elapsed, eclipse, fest);
     this.drawRain(ctx);
     this.drawPulses(ctx);
+    this.drawBioSparks(ctx);
     this.drawMeteors(ctx);
     this.drawClouds(ctx, daylight);
     if (this.world.selectedEntity) this.drawSelection(ctx, this.world.selectedEntity, elapsed);
@@ -224,6 +227,147 @@ class AetherisRenderer {
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  drawCelestialOrrery(ctx, w, h, daylight, elapsed, eclipse = 0) {
+    const vis = this.world.getStarChartVisibility ? this.world.getStarChartVisibility() : 0;
+    if (vis <= 0.02) return;
+
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const baseR = Math.min(w, h) * 0.43;
+    const orbitRx = Math.min(w * 0.43, baseR * 1.18);
+    const orbitRy = baseR * 0.88;
+    const starFade = Math.max(0, 1 - eclipse * 1.15);
+
+    ctx.save();
+    // 外层浑天仪主圆环与刻度
+    ctx.strokeStyle = `rgba(176, 218, 255, ${(0.15 * vis).toFixed(3)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, baseR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI * 2) / 36 + elapsed * 0.008;
+      const major = i % 3 === 0;
+      const inner = baseR - (major ? 9 : 4);
+      const outer = baseR + (major ? 4 : 1);
+      ctx.strokeStyle = major
+        ? `rgba(255, 224, 152, ${(0.24 * vis).toFixed(3)})`
+        : `rgba(155, 212, 255, ${(0.12 * vis).toFixed(3)})`;
+      ctx.lineWidth = major ? 1.15 : 0.7;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+      ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+      ctx.stroke();
+    }
+
+    // 缓慢旋转的内层虚线赤道环
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(elapsed * 0.014);
+    ctx.strokeStyle = `rgba(128, 225, 236, ${(0.12 * vis).toFixed(3)})`;
+    ctx.lineWidth = 0.9;
+    ctx.setLineDash([4, 9]);
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 交叉经纬弧（微缩浑天仪立体层次）
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = `rgba(150, 200, 255, ${(0.08 * vis).toFixed(3)})`;
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, orbitRx, orbitRy, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.rotate(0.36);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, baseR * 1.06, baseR * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.rotate(-0.72);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, baseR * 1.06, baseR * 0.42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 双星「琥珀阳 Solis」与「青冥月 Vela」轨道运行坐标
+    if (starFade > 0.05) {
+      const theta = (this.world.timeOfDay - 0.25) * Math.PI * 2;
+      const sx = cx + Math.cos(theta) * orbitRx;
+      const sy = cy - Math.sin(theta) * orbitRy;
+      const vx = cx + Math.cos(theta + Math.PI) * orbitRx;
+      const vy = cy - Math.sin(theta + Math.PI) * orbitRy;
+
+      // 双星对衡连线（微弱天轴）
+      ctx.strokeStyle = `rgba(255, 232, 186, ${(0.07 * vis * starFade).toFixed(3)})`;
+      ctx.lineWidth = 0.9;
+      ctx.setLineDash([3, 8]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(vx, vy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 琥珀阳 Solis
+      const sAlpha = Math.min(1, (0.52 + daylight * 0.45) * vis * starFade);
+      const sGlow = ctx.createRadialGradient(sx, sy, 2, sx, sy, 28);
+      sGlow.addColorStop(0, `rgba(255, 232, 168, ${(0.82 * sAlpha).toFixed(3)})`);
+      sGlow.addColorStop(0.42, `rgba(255, 190, 102, ${(0.34 * sAlpha).toFixed(3)})`);
+      sGlow.addColorStop(1, "rgba(255, 190, 102, 0)");
+      ctx.fillStyle = sGlow;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(255, 236, 180, ${(0.72 * sAlpha).toFixed(3)})`;
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 4; i++) {
+        const ra = (i * Math.PI) / 2 + elapsed * 0.25;
+        ctx.beginPath();
+        ctx.moveTo(sx + Math.cos(ra) * 7, sy + Math.sin(ra) * 7);
+        ctx.lineTo(sx + Math.cos(ra) * 12, sy + Math.sin(ra) * 12);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(255, 248, 214, ${(0.95 * sAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 青冥月 Vela
+      const vAlpha = Math.min(1, (0.55 + (1 - daylight) * 0.45) * vis * starFade);
+      const vGlow = ctx.createRadialGradient(vx, vy, 2, vx, vy, 24);
+      vGlow.addColorStop(0, `rgba(170, 244, 255, ${(0.72 * vAlpha).toFixed(3)})`);
+      vGlow.addColorStop(0.48, `rgba(92, 225, 230, ${(0.28 * vAlpha).toFixed(3)})`);
+      vGlow.addColorStop(1, "rgba(92, 225, 230, 0)");
+      ctx.fillStyle = vGlow;
+      ctx.beginPath();
+      ctx.arc(vx, vy, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(218, 250, 255, ${(0.92 * vAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(vx, vy, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(14, 26, 52, ${(0.78 * vAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(vx + 2.1, vy - 1.1, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (vis > 0.34) {
+        ctx.font = "9.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = `rgba(255, 232, 178, ${(0.74 * sAlpha).toFixed(3)})`;
+        ctx.fillText("琥珀阳", sx, sy + 18);
+        ctx.fillStyle = `rgba(174, 242, 255, ${(0.74 * vAlpha).toFixed(3)})`;
+        ctx.fillText("青冥月", vx, vy + 18);
+      }
+    }
+
+    ctx.restore();
   }
 
   drawClouds(ctx, daylight) {
@@ -285,20 +429,45 @@ class AetherisRenderer {
   }
 
   drawFlora(ctx, daylight, elapsed, eclipse = 0) {
-    const glowBoost = Math.min(1.25, 0.65 + (1 - daylight) * 0.35 + eclipse * 0.4);
+    const glowBoost = Math.min(1.3, 0.68 + (1 - daylight) * 0.35 + eclipse * 0.42);
     for (const f of this.world.flora) {
-      const r = 2 + (f.energy / 100) * 4.2 + eclipse * 0.9;
-      const p = 0.84 + 0.16 * Math.sin(elapsed * 2 + f.phase);
-      if (eclipse > 0.25) {
-        ctx.fillStyle = `hsla(${f.hue}, 95%, 78%, ${(0.18 * eclipse).toFixed(2)})`;
+      const g = f.genome;
+      const sizeScale = g ? g.size : 1;
+      const glowScale = g ? g.glowRadius : 1;
+      const isMutant = Boolean(g && g.mutant);
+      const gen = g ? g.generation : 1;
+      const r = (1.9 + (f.energy / Math.max(1, f.maxEnergy)) * 3.8 + eclipse * 0.8) * sizeScale;
+      const p = 0.85 + 0.15 * Math.sin(elapsed * 2.1 + f.phase);
+      const haloR = r * (1.8 + 0.55 * glowScale + (isMutant ? 0.45 : 0)) * p;
+
+      // 柔和荧光晕（变种与高世代光孢在昼夜均清晰可见）
+      const haloAlpha = Math.min(0.42, (isMutant ? 0.25 : 0.11 + (1 - daylight) * 0.1 + eclipse * 0.22));
+      ctx.fillStyle = `hsla(${f.hue}, 92%, 74%, ${haloAlpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 变异或三代以上光孢的星光进化环
+      if (isMutant || gen >= 3) {
+        ctx.strokeStyle = `hsla(${f.hue}, 96%, 86%, ${(isMutant ? 0.56 : 0.32).toFixed(2)})`;
+        ctx.lineWidth = isMutant ? 1.15 : 0.85;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, r * 2.1 * p, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(f.x, f.y, r * 1.55 * p, 0, Math.PI * 2);
+        ctx.stroke();
       }
-      ctx.fillStyle = `hsla(${f.hue}, 82%, 70%, ${Math.min(1, 0.75 * glowBoost).toFixed(2)})`;
+
+      // 孢核主体
+      ctx.fillStyle = `hsla(${f.hue}, 86%, ${isMutant ? 76 : 70}%, ${Math.min(1, 0.78 * glowBoost).toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(f.x, f.y, r * p, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isMutant) {
+        ctx.fillStyle = `hsla(${f.hue}, 100%, 94%, 0.88)`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, Math.max(1.1, r * 0.38), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -430,11 +599,17 @@ class AetherisRenderer {
       ctx.closePath();
       ctx.fill();
 
-      // 碑名标注
+      // 碑名与守护星宿标注
       ctx.font = "10.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
       ctx.fillStyle = ob.awake ? ob.blessing.color : "rgba(192, 214, 242, 0.78)";
       ctx.textAlign = "center";
-      ctx.fillText(ob.awake ? `✦ ${ob.name}` : ob.name, 0, 19);
+      ctx.fillText(ob.awake ? `${ob.starGlyph || "✦"} ${ob.name}` : ob.name, 0, 19);
+      const vis = this.world.getStarChartVisibility ? this.world.getStarChartVisibility() : 0;
+      if (ob.starName && (ob.awake || vis > 0.65 || this.camera.zoom >= 1.25)) {
+        ctx.font = "9px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.fillStyle = ob.awake ? "rgba(255, 238, 184, 0.82)" : "rgba(166, 210, 245, 0.56)";
+        ctx.fillText(ob.starName, 0, 31);
+      }
 
       ctx.restore();
     }
@@ -554,6 +729,148 @@ class AetherisRenderer {
       ctx.ellipse(fl.x, fl.y, fl.size * 0.78, fl.size, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  drawConstellationLines(ctx, daylight, elapsed, eclipse = 0) {
+    const vis = this.world.getStarChartVisibility ? this.world.getStarChartVisibility() : 0;
+    const links = this.world.constellationLinks || [];
+    if (vis <= 0.02 || links.length === 0) return;
+
+    const obMap = new Map();
+    for (const ob of this.world.obelisks || []) obMap.set(ob.id, ob);
+
+    ctx.save();
+    for (const link of links) {
+      const a = obMap.get(link.aId);
+      const b = obMap.get(link.bId);
+      if (!a || !b) continue;
+
+      const mx = (a.x + b.x) * 0.5;
+      const my = (a.y + b.y) * 0.5;
+      const wave = link.resonanceWave || 0;
+
+      if (link.active) {
+        // 已贯通星座共鸣桥：双层柔光金弦
+        const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+        grad.addColorStop(0, `rgba(${a.blessing.rgb}, ${(0.42 * vis + wave * 0.35).toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(255, 236, 174, ${(0.58 * vis + wave * 0.35).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${b.blessing.rgb}, ${(0.42 * vis + wave * 0.35).toFixed(3)})`);
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 4.2 + wave * 3.0;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 248, 218, ${Math.min(0.95, 0.72 * vis + wave * 0.3).toFixed(3)})`;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        // 双向巡行光珠
+        for (let k = 0; k < 2; k++) {
+          const t = (elapsed * 0.14 + k * 0.5) % 1;
+          const px = a.x + (b.x - a.x) * t;
+          const py = a.y + (b.y - a.y) * t;
+          ctx.fillStyle = `rgba(255, 246, 206, ${Math.min(1, 0.85 * vis).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 中点菱形星符
+        const pulse = 0.85 + 0.15 * Math.sin(elapsed * 3.2 + link.id);
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(elapsed * 0.5 + link.id);
+        ctx.fillStyle = `rgba(255, 238, 178, ${Math.min(1, 0.85 * vis).toFixed(3)})`;
+        const d = 4.2 * pulse;
+        ctx.beginPath();
+        ctx.moveTo(0, -d);
+        ctx.lineTo(d, 0);
+        ctx.lineTo(0, d);
+        ctx.lineTo(-d, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (link.charge >= 0.22 || wave > 0.05) {
+        // 共鸣导流中
+        const cAlpha = Math.min(0.85, (0.2 + link.charge * 0.38) * vis + wave * 0.45);
+        ctx.strokeStyle = `rgba(126, 224, 242, ${cAlpha.toFixed(3)})`;
+        ctx.lineWidth = 1.2 + wave * 1.8;
+        ctx.setLineDash([5, 6]);
+        ctx.lineDashOffset = -elapsed * 16 * link.flowDir;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const t = link.flowDir === 1 ? (elapsed * 0.22) % 1 : 1 - ((elapsed * 0.22) % 1);
+        ctx.fillStyle = `rgba(176, 242, 255, ${Math.min(1, cAlpha + 0.2).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 沉睡星轨虚线
+        ctx.strokeStyle = `rgba(154, 206, 255, ${(0.18 * vis + wave * 0.35).toFixed(3)})`;
+        ctx.lineWidth = 0.95 + wave * 1.4;
+        ctx.setLineDash([3, 8]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 弦线星名标签（常显/夜间/贯通/放大时浮现）
+      if (vis > 0.36 || link.active || this.camera.zoom >= 1.15) {
+        const textAlpha = link.active ? Math.min(0.9, 0.72 * vis + 0.16) : 0.48 * vis;
+        ctx.font = "9.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = link.active
+          ? `rgba(255, 240, 186, ${textAlpha.toFixed(3)})`
+          : `rgba(176, 214, 248, ${textAlpha.toFixed(3)})`;
+        ctx.fillText(link.spanName, mx, my - 7);
+      }
+    }
+
+    // 五星归位：「汐光穹冕」内五芒星阵
+    if (this.world.constellationComplete && this.world.obelisks.length >= 3) {
+      const glow = Math.max(0.15, this.world.constellationGlow || 0);
+      const c = this.world.getConstellationCentroid();
+      const sorted = [...this.world.obelisks].sort(
+        (a, b) => Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x)
+      );
+      const crownPulse = 0.8 + 0.2 * Math.sin(elapsed * 2.2);
+      ctx.strokeStyle = `rgba(255, 228, 146, ${(0.28 * glow * vis * crownPulse).toFixed(3)})`;
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      for (let i = 0; i < sorted.length; i++) {
+        const p1 = sorted[i];
+        const p2 = sorted[(i + 2) % sorted.length];
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+      }
+      ctx.stroke();
+
+      // 中心穹冕印记
+      const r = 18 + Math.sin(elapsed * 2) * 2.5;
+      ctx.strokeStyle = `rgba(255, 232, 162, ${(0.52 * glow * vis).toFixed(3)})`;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = "11px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = `rgba(255, 240, 186, ${(0.88 * glow * vis).toFixed(3)})`;
+      ctx.fillText("✦ 汐光穹冕", c.x, c.y - r - 6);
+    }
+
     ctx.restore();
   }
 
@@ -686,9 +1003,17 @@ class AetherisRenderer {
 
   drawWisps(ctx, elapsed) {
     for (const w of this.world.wisps) {
+      const g = w.genome;
+      const sizeScale = g ? g.size : 1;
+      const glowScale = g ? g.glowRadius : 1;
+      const isMutant = Boolean(g && g.mutant);
+      const gen = g ? g.generation : 1;
+      const pulse = 0.85 + 0.15 * Math.sin(elapsed * 4 + w.phase);
+      const r = 3.9 * sizeScale * pulse;
+
       if (w.trail && w.trail.length > 1) {
-        ctx.strokeStyle = `hsla(${w.hue}, 90%, 76%, 0.28)`;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `hsla(${w.hue}, 92%, 78%, ${(isMutant ? 0.42 : 0.28).toFixed(2)})`;
+        ctx.lineWidth = (isMutant ? 2.1 : 1.4) * Math.min(1.35, sizeScale);
         ctx.beginPath();
         ctx.moveTo(w.trail[0].x, w.trail[0].y);
         for (let i = 1; i < w.trail.length; i++) {
@@ -696,11 +1021,37 @@ class AetherisRenderer {
         }
         ctx.stroke();
       }
-      const r = 4 * (0.84 + 0.16 * Math.sin(elapsed * 4 + w.phase));
-      ctx.fillStyle = `hsla(${w.hue}, 92%, 82%, 0.85)`;
+
+      // 遗传发光外晕
+      const haloR = r * (2.2 + 0.8 * glowScale);
+      const halo = ctx.createRadialGradient(w.x, w.y, r * 0.25, w.x, w.y, haloR);
+      halo.addColorStop(0, `hsla(${w.hue}, 95%, 84%, ${(isMutant ? 0.48 : 0.26).toFixed(2)})`);
+      halo.addColorStop(1, `hsla(${w.hue}, 92%, 72%, 0)`);
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 变异或三代以上汐灵的灵纹外环
+      if (isMutant || gen >= 3) {
+        ctx.strokeStyle = `hsla(${w.hue}, 98%, 88%, ${(isMutant ? 0.62 : 0.36).toFixed(2)})`;
+        ctx.lineWidth = isMutant ? 1.2 : 0.85;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, r * 1.85, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `hsla(${w.hue}, 94%, ${isMutant ? 86 : 82}%, 0.9)`;
       ctx.beginPath();
       ctx.arc(w.x, w.y, r, 0, Math.PI * 2);
       ctx.fill();
+
+      if ((this.camera.zoom >= 1.55 && (isMutant || gen >= 2)) || this.world.selectedEntity === w) {
+        ctx.font = "9.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+        ctx.fillStyle = `hsla(${w.hue}, 95%, 88%, 0.92)`;
+        ctx.textAlign = "center";
+        ctx.fillText(g ? `${g.subspecies} · G${gen}` : w.name, w.x, w.y - r * 2.2 - 3);
+      }
     }
   }
 
@@ -773,6 +1124,16 @@ class AetherisRenderer {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.stroke();
+    }
+  }
+
+  drawBioSparks(ctx) {
+    for (const sp of this.world.bioSparks || []) {
+      const a = Math.max(0, Math.min(1, sp.life / sp.maxLife));
+      ctx.fillStyle = `rgba(${sp.rgb}, ${(a * 0.92).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r * (0.4 + 0.6 * a), 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
@@ -873,7 +1234,7 @@ class AetherisRenderer {
     for (const sh of this.world.skyships || []) {
       const isFlag = sh.kind === "flagship";
       const isCol = sh.kind === "colonizer";
-      const boosted = sh.boostTimer > 0;
+      const boosted = sh.boostTimer > 0 || !!sh.onStarBridge;
       const festive = fest > 0.25 || sh.festivalGift;
       const rgb = sh.rgb || "255, 207, 124";
       const sailColor = isCol ? "#5ee6a8" : (sh.starBonus ? "#ffe58c" : (sh.color || "#ffcf7c"));
@@ -996,11 +1357,13 @@ class AetherisRenderer {
       e.type === "whale" ? 56 :
       e.type === "obelisk" ? 34 :
       e.type === "settlement" ? 28 :
-      e.type === "skyship" ? 24 : 18;
+      e.type === "skyship" ? 24 :
+      e.type === "flora" ? 15 : 18;
     ctx.strokeStyle =
       e.type === "obelisk" && e.blessing ? e.blessing.color :
       e.type === "settlement" && e.emblemColor ? e.emblemColor :
       e.type === "skyship" ? (e.color || "#ffcf7c") :
+      (e.type === "flora" || e.type === "wisp") && typeof e.hue === "number" ? `hsl(${Math.round(e.hue)}, 94%, 76%)` :
       e.type === "starCrystal" ? "#ffcf7c" : "#5ce1e6";
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
@@ -1008,6 +1371,12 @@ class AetherisRenderer {
     ctx.arc(e.x, e.y, baseR + Math.sin(elapsed * 5) * 2.5, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
+    if (e.type === "flora" && e.genome) {
+      ctx.font = "10px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+      ctx.fillStyle = `hsla(${Math.round(e.hue)}, 96%, 88%, 0.95)`;
+      ctx.textAlign = "center";
+      ctx.fillText(`${e.genome.subspecies} · G${e.genome.generation}`, e.x, e.y - baseR - 6);
+    }
   }
 }
 

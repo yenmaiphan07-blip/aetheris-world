@@ -165,6 +165,54 @@ class AetherAudio {
       setTimeout(() => this.playNote(freq, 0.075 - idx * 0.01, 2.1), idx * 95);
     });
   }
+
+  playStarChartChime() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastStarChartTime && now - this.lastStarChartTime < 0.6) return;
+    this.lastStarChartTime = now;
+    this.playNote(587.33, 0.065, 2.2);
+    setTimeout(() => this.playNote(880.0, 0.05, 2.4), 90);
+    setTimeout(() => this.playNote(1174.66, 0.032, 2.6), 190);
+  }
+
+  playBridgeIgnite() {
+    if (!this.ctx || !this.enabled) return;
+    const notes = [329.63, 493.88, 659.25, 987.77];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => this.playNote(freq, 0.085 - idx * 0.012, 2.8), idx * 120);
+    });
+  }
+
+  playConstellationComplete() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(146.83, 0.14, 6.0);
+    this.playNote(220.0, 0.09, 5.4);
+    const notes = [293.66, 369.99, 440.0, 587.33, 659.25, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => this.playNote(freq, 0.095 - idx * 0.008, 3.6), idx * 145);
+    });
+  }
+
+  playMutationChime() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (this.lastMutationTime && now - this.lastMutationTime < 1.1) return;
+    this.lastMutationTime = now;
+    const notes = [587.33, 739.99, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => this.playNote(freq, 0.055 - idx * 0.008, 1.4), idx * 75);
+    });
+  }
+
+  playEvolutionWave() {
+    if (!this.ctx || !this.enabled) return;
+    this.playNote(293.66, 0.11, 3.4);
+    this.playNote(440.0, 0.085, 3.0);
+    setTimeout(() => this.playNote(587.33, 0.075, 2.8), 90);
+    setTimeout(() => this.playNote(739.99, 0.06, 2.6), 190);
+    setTimeout(() => this.playNote(880.0, 0.048, 2.4), 300);
+  }
 }
 
 window.AetherAudio = AetherAudio;
